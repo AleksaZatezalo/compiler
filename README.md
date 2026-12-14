@@ -13,6 +13,7 @@ The compiler is being built incrementally with support for:
 - Lexical analysis (tokenization)
 - Parsing C syntax into an Abstract Syntax Tree (AST)
 - Semantic analysis and type checking
+- Lowering the AST into Three Address Code (TAC), an intermediate representation
 - Code generation for x86-64 assembly
 - Progressive feature implementation following the book's chapters
 
@@ -83,8 +84,10 @@ compiler/
 ├── lexer.c         # Lexer implementation (tokenization)
 ├── parser.h        # Parser declarations
 ├── parser.c        # Parser implementation (AST building)
+├── tac.h           # Three Address Code (IR) declarations
+├── tac.c           # AST → TAC lowering and TAC printing
 ├── codegen.h       # Code generator declarations
-├── codegen.c       # Code generator (x86-64 assembly)
+├── codegen.c       # Code generator (TAC → x86-64 assembly)
 ├── assembler.h     # Assembler declarations
 ├── assembler.c     # Assembler (assembly → executable)
 ├── compiler.c      # Main compiler program

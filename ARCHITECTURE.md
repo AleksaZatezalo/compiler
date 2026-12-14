@@ -2,10 +2,10 @@
 
 ## Overview
 
-This is a four-stage compiler that translates C source code to executable binaries:
+This is a five-stage compiler that translates C source code to executable binaries:
 
 ```
-Source Code (.c) → Lexer → Tokens → Parser → AST → Code Generator → Assembly → Assembler → Executable
+Source Code (.c) → Lexer → Tokens → Parser → AST → TAC Generator → TAC → Code Generator → Assembly → Assembler → Executable
 ```
 
 The compiler outputs executables directly (default: `a.out`).
@@ -68,12 +68,43 @@ Output AST:
 
 ---
 
-### 3. Code Generator (`codegen.h`, `codegen.c`)
+### 3. TAC Generator (`tac.h`, `tac.c`)
 
-**Purpose**: Converts AST into x86-64 assembly code
+**Purpose**: Lowers the AST into Three Address Code (TAC), a flat list of simple instructions that sits between the AST and the assembly. Every instruction has at most three operands (two sources and one destination), so nested expressions are broken into single steps whose results are stored in temporaries (`tmp.0`, `tmp.1`, ...).
 
 **Key Functions**:
-- `char* generate_code(ASTNode *ast)` - Generates assembly from AST
+- `TacProgram* generate_tac(ASTNode *ast)` - Entry point, lowers the whole program
+- `void print_tac(TacProgram *)` - Debug output
+- `void free_tac(TacProgram *)` - Memory cleanup
+
+**TAC Values** (`TacVal`):
+- `TAC_VAL_CONSTANT` - An integer constant
+- `TAC_VAL_TEMP` - A temporary variable (`tmp.N`)
+
+**TAC Instructions** (`TacInstr`):
+- `TAC_RETURN` - `return value`
+- `TAC_UNARY` - `dst = op src`, where `op` is `TAC_COMPLEMENT` (`~`) or `TAC_NEGATE` (`-`)
+
+**How it works**: `lower_expression` walks the expression tree depth first. An integer literal becomes a constant and emits nothing. A unary expression lowers its operand first, then emits one instruction that stores its result in a new temporary. Instruction order is therefore evaluation order (innermost operation first), and each temporary is assigned exactly once. `TacFunction.temp_count` records how many temporaries were used so the code generator can size the stack frame.
+
+`tac.h` only forward-declares the AST type, so the code generator never depends on the AST.
+
+**Example** (`return ~-2;`):
+```
+main:
+    tmp.0 = -2
+    tmp.1 = ~tmp.0
+    return tmp.1
+```
+
+---
+
+### 4. Code Generator (`codegen.h`, `codegen.c`)
+
+**Purpose**: Converts TAC into x86-64 assembly code
+
+**Key Functions**:
+- `char* generate_code(TacProgram *tac)` - Generates assembly from TAC
 - `void write_assembly(const char *code, const char *filename)` - Writes to file
 
 **Generated Assembly Structure**:
@@ -83,23 +114,45 @@ Output AST:
 main:                       # Function label
     pushq   %rbp            # Save base pointer
     movq    %rsp, %rbp      # Set up stack frame
-    movl    $<value>, %eax  # Put return value in %eax
+    subq    $<size>, %rsp   # Reserve stack space for temporaries (only if there are any)
+    ...                     # Code for each TAC instruction
+    movl    <value>, %eax   # return: put the value in %eax
+    movq    %rbp, %rsp      # Release the stack frame
     popq    %rbp            # Restore base pointer
     ret                     # Return from function
 ```
 
 **Register Usage**:
 - `%eax` - Return value (32-bit)
+- `%r10d` - Scratch register (for memory-to-memory moves)
 - `%rbp` - Base pointer (stack frame)
 - `%rsp` - Stack pointer
 
-**Unary Operators**: every expression leaves its result in `%eax`. A unary expression generates its operand first, then applies one instruction to `%eax`:
-- `~` → `notl %eax` (flip every bit)
-- `-` → `negl %eax` (two's-complement negation)
+**Temporaries**: each temporary lives in its own 4-byte stack slot below the saved `%rbp` (`tmp.0` → `-4(%rbp)`, `tmp.1` → `-8(%rbp)`, ...). The frame size is `4 * temp_count` rounded up to a multiple of 16. The epilogue restores `%rsp` from `%rbp` before `popq %rbp`, because `%rsp` has moved.
+
+**Unary Operators**: `dst = op src` copies `src` into `dst`'s slot (through `%r10d` when `src` is also a temporary, because `movl` cannot take two memory operands), then applies one instruction to the slot in place:
+- `~` → `notl` (flip every bit)
+- `-` → `negl` (two's-complement negation)
+
+**Example** (`return ~-2;`):
+```asm
+    pushq   %rbp
+    movq    %rsp, %rbp
+    subq    $16, %rsp
+    movl    $2, -4(%rbp)        # tmp.0 = -2
+    negl    -4(%rbp)
+    movl    -4(%rbp), %r10d     # tmp.1 = ~tmp.0
+    movl    %r10d, -8(%rbp)
+    notl    -8(%rbp)
+    movl    -8(%rbp), %eax      # return tmp.1
+    movq    %rbp, %rsp
+    popq    %rbp
+    ret
+```
 
 ---
 
-### 4. Assembler (`assembler.h`, `assembler.c`)
+### 5. Assembler (`assembler.h`, `assembler.c`)
 
 **Purpose**: Converts assembly code to executable binary
 
@@ -141,7 +194,7 @@ main:                       # Function label
 
 ---
 
-### 5. Main Compiler (`compiler.c`)
+### 6. Main Compiler (`compiler.c`)
 
 **Purpose**: Orchestrates the entire compilation pipeline
 
@@ -149,10 +202,12 @@ main:                       # Function label
 1. Read source file → string
 2. Lexical analysis → tokens
 3. Parsing → AST
-4. Code generation → assembly string
-5. Print assembly to stdout
-6. Assemble to executable → a.out
-7. Clean up memory
+4. TAC generation → TAC
+5. Print TAC to stdout
+6. Code generation → assembly string
+7. Print assembly to stdout
+8. Assemble to executable → a.out
+9. Clean up memory
 
 **Usage**:
 ```bash
@@ -181,6 +236,7 @@ main:                       # Function label
 ```
 lexer.c     → (compile) → lexer.o     ┐
 parser.c    → (compile) → parser.o    │
+tac.c       → (compile) → tac.o       │
 codegen.c   → (compile) → codegen.o   ├→ (link) → compiler
 assembler.c → (compile) → assembler.o │
 compiler.c  → (compile) → compiler.o  ┘
@@ -220,7 +276,13 @@ Program
         └── Int Literal: 2
 ```
 
-### Stage 3: Code Generator Output
+### Stage 3: TAC Generator Output
+```
+main:
+    return 2
+```
+
+### Stage 4: Code Generator Output
 ```asm
     .section .text
     .globl main
@@ -228,11 +290,12 @@ main:
     pushq   %rbp
     movq    %rsp, %rbp
     movl    $2, %eax
+    movq    %rbp, %rsp
     popq    %rbp
     ret
 ```
 
-### Stage 4: Assembler Output
+### Stage 5: Assembler Output
 ```bash
 # Assembler automatically creates executable
 ./a.out
@@ -247,6 +310,7 @@ Each component is responsible for cleaning up its allocations:
 
 - **Lexer**: Allocates tokens and their values → `free_tokens()`
 - **Parser**: Allocates AST nodes and strings → `free_ast()`
+- **TAC Generator**: Allocates the TAC program, function and instruction array → `free_tac()`
 - **Code Generator**: Allocates assembly string → caller must `free()`
 - **Main**: Allocates source file buffer → `free(source)`
 
@@ -258,19 +322,24 @@ Each component is responsible for cleaning up its allocations:
 - `return_0.c` - Returns 0
 - `return_42.c` - Returns 42
 - `return_100.c` - Returns 100
+- `complement.c` - Returns `~2` (exit code 253)
+- `complement_nested.c` - Returns `~~5` (exit code 5)
+- `negate.c` - Returns `-5` (exit code 251)
+- `negate_complement.c` - Returns `~-2` (exit code 1)
+- `unary_deep.c` - Returns `-~-~~-~2` (exit code 254; seven temporaries)
+- `neg.c` - Returns `~(-2)`; needs parenthesized expressions, so it currently fails
 
 ### Test Script (`run_tests.sh`)
 Automatically:
 1. Compiles each test file
-2. Verifies assembly file is created
+2. Verifies an executable is created (it does not run it or check its exit code)
 3. Reports pass/fail
 4. Cleans up artifacts
 
 ### Manual Verification
 ```bash
-./compiler tests/return_42.c tests/return_42.s
-gcc tests/return_42.s -o test
-./test
+./compiler tests/return_42.c test_42
+./test_42
 echo $?  # Should output 42
 ```
 
@@ -289,4 +358,4 @@ Following the "Writing a C Compiler" book chapters:
 7. **Pointers** and arrays
 8. **Preprocessor** directives
 
-Each addition will require updates to all three stages: lexer, parser, and code generator.
+Each addition will require updates to all stages: lexer, parser, TAC generator, and code generator.

@@ -5,6 +5,7 @@
 #include <string.h>
 #include "lexer.h"
 #include "parser.h"
+#include "tac.h"
 #include "codegen.h"
 #include "assembler.h"
 
@@ -48,8 +49,16 @@ int main(int argc, char *argv[]) {
     // Parsing
     ASTNode *ast = parse_program(tokens);
     
+    // TAC generation
+    TacProgram *tac = generate_tac(ast);
+    
+    // Print TAC to stdout
+    printf("=== Three Address Code ===\n");
+    print_tac(tac);
+    printf("==========================\n\n");
+    
     // Code generation
-    char *assembly = generate_code(ast);
+    char *assembly = generate_code(tac);
     
     // Print assembly to stdout
     printf("=== Generated Assembly ===\n");
@@ -66,6 +75,7 @@ int main(int argc, char *argv[]) {
     } else {
         fprintf(stderr, "\n✗ Error: Failed to assemble\n");
         free(assembly);
+        free_tac(tac);
         free_ast(ast);
         free_tokens(tokens, token_count);
         free(source);
@@ -74,6 +84,7 @@ int main(int argc, char *argv[]) {
     
     // Cleanup
     free(assembly);
+    free_tac(tac);
     free_ast(ast);
     free_tokens(tokens, token_count);
     free(source);

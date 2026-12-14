@@ -7,9 +7,9 @@ COMPILER = compiler
 PARSER = parser
 
 # Source files
-COMPILER_SOURCES = compiler.c lexer.c parser.c codegen.c assembler.c
+COMPILER_SOURCES = compiler.c lexer.c parser.c tac.c codegen.c assembler.c
 PARSER_SOURCES = parser.c lexer.c
-HEADERS = lexer.h parser.h codegen.h assembler.h
+HEADERS = lexer.h parser.h tac.h codegen.h assembler.h
 
 # Object files
 COMPILER_OBJECTS = $(COMPILER_SOURCES:.c=.o)

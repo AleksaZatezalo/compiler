@@ -11,6 +11,7 @@ This directory contains test cases for the C compiler.
 - `complement_nested.c` - Returns `~~5`
 - `negate.c` - Returns `-5`
 - `negate_complement.c` - Returns `~-2`
+- `unary_deep.c` - Returns `-~-~~-~2` (seven temporaries; exits with 254)
 - `neg.c` - Returns `~(-2)`; needs parenthesized expressions, so it currently fails
 
 ## Running Tests
