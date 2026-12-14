@@ -7,6 +7,11 @@ This directory contains test cases for the C compiler.
 - `return_0.c` - Returns 0
 - `return_42.c` - Returns 42
 - `return_100.c` - Returns 100
+- `complement.c` - Returns `~2`
+- `complement_nested.c` - Returns `~~5`
+- `negate.c` - Returns `-5`
+- `negate_complement.c` - Returns `~-2`
+- `neg.c` - Returns `~(-2)`; needs parenthesized expressions, so it currently fails
 
 ## Running Tests
 

@@ -109,11 +109,12 @@ compiler/
 
 ### Supported C Features
 - `int main(void) { ... }` function definition
-- `return <integer>;` statements
+- `return <expression>;` statements
 - Integer literals
+- Unary operators `~` (bitwise complement) and `-` (negation), which can be nested, e.g. `~-2`
 
 ### 📋 Next Steps (Following the Book)
-- Chapter 2: Unary operators
+- Chapter 2 (remaining): Parenthesized expressions, e.g. `~(-2)` (see `tests/neg.c`)
 - Chapter 3: Binary operators
 - Chapter 4: Logical operators and control flow
 - Chapter 5: Local variables

@@ -12,6 +12,9 @@ typedef enum {
     TOKEN_LBRACE,
     TOKEN_RBRACE,
     TOKEN_SEMICOLON,
+    TOKEN_TILDE,
+    TOKEN_MINUS,
+    TOKEN_DECREMENT,
     TOKEN_NUMBER,
     TOKEN_EOF
 } TokenType;

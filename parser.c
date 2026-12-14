@@ -38,17 +38,25 @@ ASTNode* create_node(NodeType type) {
     return node;
 }
 
-// Parse expression: currently just integer literals
+// Parse expression: an integer literal, or a unary operator applied to an expression
 ASTNode* parse_expression() {
     Token *token = next_token();
-    if (token->type != TOKEN_NUMBER) {
-        fprintf(stderr, "Parse error: expected number in expression\n");
-        exit(1);
+    
+    if (token->type == TOKEN_NUMBER) {
+        ASTNode *node = create_node(NODE_EXPRESSION_INT);
+        node->int_expr.value = atoi(token->value);
+        return node;
     }
     
-    ASTNode *node = create_node(NODE_EXPRESSION_INT);
-    node->int_expr.value = atoi(token->value);
-    return node;
+    if (token->type == TOKEN_TILDE || token->type == TOKEN_MINUS) {
+        ASTNode *node = create_node(NODE_EXPRESSION_UNARY);
+        node->unary_expr.op = (token->type == TOKEN_TILDE) ? UNARY_COMPLEMENT : UNARY_NEGATE;
+        node->unary_expr.operand = parse_expression();
+        return node;
+    }
+    
+    fprintf(stderr, "Parse error: expected number or unary operator in expression\n");
+    exit(1);
 }
 
 // Parse statement: currently just return statements
@@ -118,6 +126,10 @@ void free_ast(ASTNode *node) {
         case NODE_EXPRESSION_INT:
             // No dynamic memory to free
             break;
+            
+        case NODE_EXPRESSION_UNARY:
+            free_ast(node->unary_expr.operand);
+            break;
     }
     
     free(node);
@@ -148,6 +160,18 @@ void print_ast(ASTNode *node, int indent) {
             
         case NODE_EXPRESSION_INT:
             printf("Int Literal: %d\n", node->int_expr.value);
+            break;
+            
+        case NODE_EXPRESSION_UNARY:
+            switch (node->unary_expr.op) {
+                case UNARY_COMPLEMENT:
+                    printf("Unary Operator: Complement (~)\n");
+                    break;
+                case UNARY_NEGATE:
+                    printf("Unary Operator: Negate (-)\n");
+                    break;
+            }
+            print_ast(node->unary_expr.operand, indent + 1);
             break;
     }
 }

@@ -52,10 +52,22 @@ static void generate_expression(ASTNode *node, StringBuilder *sb);
 static void generate_statement(ASTNode *node, StringBuilder *sb);
 static void generate_function(ASTNode *node, StringBuilder *sb);
 
-// Generate code for an integer expression
+// Generate code for an expression (the result is left in %eax)
 static void generate_expression(ASTNode *node, StringBuilder *sb) {
     if (node->type == NODE_EXPRESSION_INT) {
         sb_append_fmt(sb, "    movl    $%d, %%eax\n", node->int_expr.value);
+    } else if (node->type == NODE_EXPRESSION_UNARY) {
+        // Evaluate the operand first, then apply the operator to %eax
+        generate_expression(node->unary_expr.operand, sb);
+        
+        switch (node->unary_expr.op) {
+            case UNARY_COMPLEMENT:
+                sb_append(sb, "    notl    %eax\n");
+                break;
+            case UNARY_NEGATE:
+                sb_append(sb, "    negl    %eax\n");
+                break;
+        }
     }
 }
 

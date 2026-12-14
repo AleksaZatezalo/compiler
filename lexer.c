@@ -54,6 +54,25 @@ Token* lex(char **input) {
         (*input)++;
         return token;
     }
+    if (**input == '~') {
+        token->type = TOKEN_TILDE;
+        token->value = strdup("~");
+        (*input)++;
+        return token;
+    }
+    if (**input == '-') {
+        // "--" is a single decrement token (as in C), never two '-' tokens
+        if ((*input)[1] == '-') {
+            token->type = TOKEN_DECREMENT;
+            token->value = strdup("--");
+            (*input) += 2;
+            return token;
+        }
+        token->type = TOKEN_MINUS;
+        token->value = strdup("-");
+        (*input)++;
+        return token;
+    }
     
     // Numbers
     if (isdigit(**input)) {

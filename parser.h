@@ -8,8 +8,15 @@ typedef enum {
     NODE_PROGRAM,
     NODE_FUNCTION,
     NODE_STATEMENT_RETURN,
-    NODE_EXPRESSION_INT
+    NODE_EXPRESSION_INT,
+    NODE_EXPRESSION_UNARY
 } NodeType;
+
+// Unary operators
+typedef enum {
+    UNARY_COMPLEMENT,   // ~
+    UNARY_NEGATE        // -
+} UnaryOperator;
 
 // Forward declaration
 typedef struct ASTNode ASTNode;
@@ -38,6 +45,12 @@ struct ASTNode {
         struct {
             int value;
         } int_expr;
+        
+        // Unary expression node (e.g. ~2)
+        struct {
+            UnaryOperator op;
+            ASTNode *operand;
+        } unary_expr;
     };
 };
 

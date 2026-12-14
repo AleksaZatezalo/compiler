@@ -25,6 +25,7 @@ The compiler outputs executables directly (default: `a.out`).
 **Token Types**:
 - Keywords: `int`, `main`, `void`, `return`
 - Symbols: `(`, `)`, `{`, `}`, `;`
+- Operators: `~` (`TOKEN_TILDE`), `-` (`TOKEN_MINUS`), and `--` (`TOKEN_DECREMENT`, lexed as one token so `--2` is rejected instead of being read as `-(-2)`; the parser does not accept it yet)
 - Literals: Integer numbers
 - Special: `TOKEN_EOF`
 
@@ -44,7 +45,7 @@ Output: [TOKEN_INT] [TOKEN_MAIN] [TOKEN_LPAREN] [TOKEN_VOID] ...
 - `ASTNode* parse_program(Token **tokens)` - Entry point, parses entire program
 - `ASTNode* parse_function()` - Parses function definition
 - `ASTNode* parse_statement()` - Parses statements (return)
-- `ASTNode* parse_expression()` - Parses expressions (integers)
+- `ASTNode* parse_expression()` - Parses expressions (integer literals, and unary `~` / `-` applied to another expression, so they nest)
 - `void free_ast(ASTNode *)` - Memory cleanup
 - `void print_ast(ASTNode *, int)` - Debug output
 
@@ -53,6 +54,7 @@ Output: [TOKEN_INT] [TOKEN_MAIN] [TOKEN_LPAREN] [TOKEN_VOID] ...
 - `NODE_FUNCTION` - Function definition with name and body
 - `NODE_STATEMENT_RETURN` - Return statement with expression
 - `NODE_EXPRESSION_INT` - Integer literal value
+- `NODE_EXPRESSION_UNARY` - Unary operator (`UNARY_COMPLEMENT` for `~`, `UNARY_NEGATE` for `-`) applied to an operand expression
 
 **Example**:
 ```
@@ -90,6 +92,10 @@ main:                       # Function label
 - `%eax` - Return value (32-bit)
 - `%rbp` - Base pointer (stack frame)
 - `%rsp` - Stack pointer
+
+**Unary Operators**: every expression leaves its result in `%eax`. A unary expression generates its operand first, then applies one instruction to `%eax`:
+- `~` → `notl %eax` (flip every bit)
+- `-` → `negl %eax` (two's-complement negation)
 
 ---
 
