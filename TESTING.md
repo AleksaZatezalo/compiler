@@ -20,7 +20,7 @@ make test-verbose
 
 | Command | Description |
 |---------|-------------|
-| `make test` | Compile `return_2.c` and show generated assembly |
+| `make test` | Compile and run `return_2.c`, showing TAC, assembly and the exit code |
 | `make test-all` | Compile all tests in `tests/` directory |
 | `make test-verbose` | Compile all tests showing full output |
 | `./run_tests.sh` | Run test script directly |
@@ -31,13 +31,10 @@ make test-verbose
 # Build the compiler
 make
 
-# Compile a specific file
-./compiler tests/return_0.c tests/return_0.s
-./compiler tests/return_42.c tests/return_42.s
-./compiler return_2.c return_2.s
+# Compile a specific file straight to an executable
+./compiler tests/return_42.c test_42
 
-# Assemble and run to verify
-gcc tests/return_42.s -o test_42
+# Run it and check the exit code
 ./test_42
 echo $?  # Should print 42
 ```
@@ -50,24 +47,39 @@ echo $?  # Should print 42
 Running Parser Tests
 ======================================
 
+Testing complement ... PASS
+Testing complement_nested ... PASS
+Testing negate ... PASS
+Testing negate_complement ... PASS
+Testing neg ... FAIL
 Testing return_0 ... PASS
-Testing return_42 ... PASS
 Testing return_100 ... PASS
+Testing return_42 ... PASS
+Testing unary_deep ... PASS
 
 ======================================
 Test Results
 ======================================
-Total:  3
-Passed: 3
-Failed: 0
+Total:  9
+Passed: 8
+Failed: 1
 
-All tests passed!
+Some tests failed
 ```
+
+`neg` fails on purpose for now: it uses parentheses, which aren't supported yet.
+
+**Important:** a test passes if the compiler succeeds and produces an executable. The script does **not** run the executable, so a wrong exit code is not caught. Check exit codes by hand (see Manual Testing).
 
 ### Verbose Output (test-verbose)
-Shows the generated assembly code:
+Shows the TAC and the generated assembly for every test:
 ```
 === Compiling tests/return_42.c ===
+=== Three Address Code ===
+main:
+    return 42
+==========================
+
 === Generated Assembly ===
     .section .text
     .globl main
@@ -75,12 +87,15 @@ main:
     pushq   %rbp
     movq    %rsp, %rbp
     movl    $42, %eax
+    movq    %rbp, %rsp
     popq    %rbp
     ret
 ==========================
 
-Writing to file: tests/return_42.s
-Success! Assembly written to tests/return_42.s
+Assembling to executable...
+
+✓ Success! Executable created: a.out
+Run it with: a.out
 ```
 
 ## Adding New Tests
@@ -101,11 +116,13 @@ Currently, test files must follow this format:
 
 ```c
 int main(void) {
-    return <number>;
+    return <expression>;
 }
 ```
 
-Where `<number>` is any integer literal.
+Where `<expression>` is an integer literal, optionally preceded by any number of `~` and `-` operators (e.g. `~-2`). Parentheses are not supported yet.
+
+It helps to note the expected exit code in a comment or in `tests/README.md`, since the script doesn't check it.
 
 ## Debugging Failed Tests
 
@@ -118,14 +135,19 @@ If a test fails:
 
 2. Run it directly to see errors:
    ```bash
-   ./compiler tests/failing_test.c tests/failing_test.s
+   ./compiler tests/failing_test.c failing_test
    ```
 
-3. Check the compiler output and error messages
+3. Check the error message to see which stage failed:
+   - `Error: unrecognized character` - lexer
+   - `Parse error: ...` - parser
+   - `Error: ... in TAC generation` - TAC generator
+   - `Error: Assembly failed` / `Error: Linking failed` - the generated assembly is invalid, or `as`/`ld` are missing
 
-4. Try assembling the output to see if it's valid:
+4. Inspect the tokens and AST:
    ```bash
-   gcc tests/failing_test.s -o test_program
+   make parser
+   ./parser tests/failing_test.c
    ```
 
 ## CI/CD Integration
@@ -143,9 +165,11 @@ echo $?  # Check exit code
 Current tests cover:
 - ✅ Simple return statements
 - ✅ Different integer values (0, 2, 42, 100)
-- ✅ Whitespace variations
+- ✅ Unary `~` and `-`, including nesting (`~~5`, `~-2`, `-~-~~-~2`)
+- ⏳ Parenthesized expressions (`neg.c`, currently failing)
 
 Future tests will cover:
+- ⏳ Checking exit codes automatically
 - ⏳ Arithmetic expressions
 - ⏳ Variables
 - ⏳ Multiple statements

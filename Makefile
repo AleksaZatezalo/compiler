@@ -1,3 +1,5 @@
+# Build file for the C compiler (see README.md). Run `make help` for targets.
+
 # Compiler and flags
 CC = gcc
 CFLAGS = -Wall -Wextra -std=c99 -g
@@ -22,7 +24,8 @@ all: $(COMPILER)
 $(COMPILER): $(COMPILER_OBJECTS)
 	$(CC) $(CFLAGS) -o $(COMPILER) $(COMPILER_OBJECTS)
 
-# Build parser standalone (for testing)
+# Build parser standalone (for testing): prints tokens and the AST, no codegen.
+# Compiled straight from the sources because PARSER_STANDALONE adds a main().
 $(PARSER): $(PARSER_OBJECTS)
 	$(CC) $(CFLAGS) -DPARSER_STANDALONE -o $(PARSER) $(PARSER_SOURCES)
 

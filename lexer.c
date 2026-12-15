@@ -6,7 +6,10 @@
 #include <ctype.h>
 #include "lexer.h"
 
-// Lexer function - converts input string to a single token
+// Lexer implementation. lex() reads one token at a time by looking at the
+// current character; tokenize() calls it repeatedly to build the token array.
+
+// Read one token and advance *input past it (see lexer.h)
 Token* lex(char **input) {
     // Skip whitespace
     while (**input && isspace(**input)) {
@@ -74,7 +77,8 @@ Token* lex(char **input) {
         return token;
     }
     
-    // Numbers
+    // Numbers: a run of decimal digits
+    // NOTE: literals longer than 255 digits overflow `buffer`.
     if (isdigit(**input)) {
         int start = 0;
         char buffer[256];
@@ -88,7 +92,9 @@ Token* lex(char **input) {
         return token;
     }
     
-    // Keywords and identifiers
+    // Keywords: a run of letters, matched against the known keywords
+    // NOTE: a word that is not a keyword (an identifier) leaves token->type
+    // unset, because identifiers are not supported yet.
     if (isalpha(**input)) {
         int start = 0;
         char buffer[256];
@@ -117,7 +123,7 @@ Token* lex(char **input) {
     exit(1);
 }
 
-// Helper function to tokenize entire source into array
+// Tokenize the entire source into a growable array ending with TOKEN_EOF
 Token** tokenize(char *source, int *token_count) {
     char *input = source;
     Token *token;
@@ -133,6 +139,7 @@ Token** tokenize(char *source, int *token_count) {
             break;
         }
         
+        // Grow the array before the next lex() call needs a free slot
         if (count >= capacity) {
             capacity *= 2;
             tokens = realloc(tokens, sizeof(Token*) * capacity);

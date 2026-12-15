@@ -1,4 +1,9 @@
 #!/bin/bash
+#
+# Compile every tests/*.c file with ./compiler and report PASS/FAIL.
+# A test passes if the compiler exits with 0 and produces an executable.
+# The executable is NOT run, so its exit code is not checked.
+# Exits 0 if every test passed, 1 otherwise. Run from the project root.
 
 # Colors for output
 GREEN='\033[0;32m'

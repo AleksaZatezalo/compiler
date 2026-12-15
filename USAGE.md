@@ -2,235 +2,150 @@
 
 ## Understanding the Compilation Process
 
-Our compiler is **not** a complete C-to-executable compiler. It's a **C-to-assembly** compiler that implements the first stages of compilation:
+The compiler takes a C source file and produces a **runnable executable** in one step. Internally it runs five stages; the last one calls the GNU assembler (`as`) and linker (`ld`) for you:
 
 ```
-┌──────────────┐     ┌──────────────┐     ┌──────────────┐
-│  Source.c    │ ──> │  Assembly.s  │ ──> │  Executable  │
-│              │     │              │     │              │
-│ int main()   │     │ .section     │     │ Binary code  │
-│ return 2;    │     │ movl $2, %eax│     │ (machine)    │
-└──────────────┘     └──────────────┘     └──────────────┘
-   Our compiler          GCC/as               GCC ld
-   does this →            does this →
+┌────────────┐   ┌────────┐   ┌─────┐   ┌─────┐   ┌──────────┐   ┌────────────┐
+│ Source .c  │ → │ Tokens │ → │ AST │ → │ TAC │ → │ Assembly │ → │ Executable │
+└────────────┘   └────────┘   └─────┘   └─────┘   └──────────┘   └────────────┘
+                   lexer       parser    tac.c     codegen        as + ld
 ```
 
-## Step-by-Step Usage
+See [ARCHITECTURE.md](ARCHITECTURE.md) for what each stage does.
 
-### 1. Compile C to Assembly
+## Basic Usage
 
 ```bash
-./compiler <input.c> <output.s>
+./compiler <source.c> <output>
 ```
+
+- `<source.c>` - the C file to compile
+- `<output>` - the name of the executable to create
 
 **Example:**
 ```bash
-./compiler return_2.c return_2.s
-```
-
-**Output:**
-- Displays generated assembly to stdout
-- Writes assembly to `output.s` file
-- The `.s` file is **assembly source code**, not executable
-
-### 2. Assemble to Executable
-
-Use GCC to assemble and link:
-
-```bash
-gcc <output.s> -o <executable>
-```
-
-**Example:**
-```bash
-gcc return_2.s -o return_2
-```
-
-This creates an actual executable binary.
-
-### 3. Run the Executable
-
-```bash
-./<executable>
-echo $?  # Check exit code
-```
-
-**Example:**
-```bash
+./compiler return_2.c return_2
 ./return_2
 echo $?  # Should print: 2
 ```
 
+The program's result is its **exit code**, so use `echo $?` right after running it to see it. Exit codes are 0-255: a negative or larger value is reduced modulo 256 (e.g. `return -5;` exits with 251).
+
+## What Gets Printed
+
+The compiler prints its intermediate results to stdout:
+
+```
+=== Three Address Code ===
+main:
+    tmp.0 = -2
+    tmp.1 = ~tmp.0
+    return tmp.1
+==========================
+
+=== Generated Assembly ===
+    .section .text
+    .globl main
+main:
+    pushq   %rbp
+    ...
+==========================
+
+Assembling to executable...
+
+✓ Success! Executable created: my_program
+Run it with: my_program
+```
+
+No `.s` or `.o` files are left behind: they are written to `/tmp/compiler_temp.s` and `/tmp/compiler_temp.o` and deleted afterwards.
+
 ---
 
-## Complete Example
+## Supported C
 
-```bash
-# Write a simple C program
-cat > test.c << 'EOF'
+Only a tiny subset of C is accepted so far:
+
+```c
 int main(void) {
-    return 42;
+    return <expression>;
 }
-EOF
-
-# Step 1: Compile to assembly
-./compiler test.c test.s
-
-# Step 2: Assemble to executable
-gcc test.s -o test
-
-# Step 3: Run it
-./test
-echo $?
-# Output: 42
 ```
+
+where `<expression>` is an integer literal, optionally preceded by any number of the unary operators `~` (bitwise complement) and `-` (negation):
+
+```c
+return 42;
+return ~2;       // exit code 253
+return -~-2;     // exit code 255
+```
+
+Not supported yet: parentheses (`~(-2)`), `--` (rejected, since it is the decrement operator), binary operators, variables, other functions, and anything else.
 
 ---
 
 ## Common Mistakes
 
-### ❌ Trying to run assembly files directly
+### ❌ Missing output argument
 
 ```bash
-./compiler return_2.c hello    # Creates file named "hello" (assembly)
-chmod +x hello
-./hello                         # ERROR! This is assembly, not executable
+./compiler test.c
+# Usage: ./compiler <source> <dest>
 ```
 
-**Why it fails:** The file contains assembly source code (text), not machine code (binary).
+Both arguments are required.
 
-### ✅ Correct way
+### ❌ Checking `$?` too late
 
 ```bash
-./compiler return_2.c hello.s   # Create assembly file
-gcc hello.s -o hello            # Assemble to executable
-./hello                         # Now it works!
+./test
+ls
+echo $?    # Prints ls's exit code, not ./test's
 ```
 
----
+### ❌ Writing `--2`
 
-## File Extensions Guide
-
-| Extension | Type | Description | Can Execute? |
-|-----------|------|-------------|--------------|
-| `.c` | Source | C source code | ❌ No |
-| `.s` | Assembly | x86-64 assembly text | ❌ No |
-| (no ext) | Binary | Machine code executable | ✅ Yes |
-
-**Best Practice:** Always use `.s` extension for assembly output:
-```bash
-./compiler input.c output.s    # Good
-./compiler input.c output      # Confusing - looks like executable
-```
-
----
-
-## Quick Reference
-
-### Build and Test in One Line
-
-```bash
-# Compile, assemble, and run
-./compiler test.c test.s && gcc test.s -o test && ./test && echo "Exit: $?"
-```
-
-### Clean Up Assembly Files
-
-```bash
-make clean        # Removes *.s files
-rm -f *.s         # Manual cleanup
-```
-
-### Test Suite
-
-```bash
-make test-all     # Tests all files, auto-cleans assembly
-```
-
----
-
-## What Our Compiler Does
-
-✅ **Does:**
-- Lexical analysis (tokenization)
-- Syntax analysis (parsing)
-- Code generation (assembly)
-- Validates C syntax
-- Generates valid x86-64 assembly
-
-❌ **Does Not:**
-- Assemble to machine code (use `gcc` or `as`)
-- Link with libraries (use `gcc` or `ld`)
-- Create executables directly
-- Handle preprocessor directives (use `cpp`)
-- Optimize code
-
----
-
-## Integration with GCC
-
-Our compiler can be used as a **front-end** to GCC:
-
-```bash
-# Our compiler: C → Assembly
-./compiler source.c output.s
-
-# GCC: Assembly → Executable
-gcc output.s -o program
-
-# Equivalent GCC one-liner (for comparison):
-gcc source.c -o program
+```c
+return --2;   // Parse error: -- is one token (decrement), not two minus signs
+return -(-2); // Not supported yet (needs parentheses)
+return - -2;  // OK: a space makes it two separate minus signs
 ```
 
 ---
 
 ## Debugging Tips
 
-### View Generated Assembly
+### See the tokens and the AST
 
 ```bash
-./compiler test.c test.s
-cat test.s              # View the assembly
+make parser
+./parser test.c
 ```
 
-### Compare with GCC's Assembly
+### Compare with GCC's assembly
 
 ```bash
-# Our compiler's output
-./compiler test.c our.s
-cat our.s
-
-# GCC's output (for comparison)
-gcc -S test.c -o gcc.s
+gcc -S -O0 test.c -o gcc.s
 cat gcc.s
 ```
 
-### Test if Assembly is Valid
+### Assemble the output by hand
+
+Copy the text between `=== Generated Assembly ===` and the closing `===` line into a file, then:
 
 ```bash
-# Try to assemble it
-gcc -c test.s -o test.o    # Create object file
-echo $?                     # 0 = success, non-zero = error
-
-# Or assemble and link in one step
-gcc test.s -o test
+as test.s -o test.o
+ld -dynamic-linker /lib64/ld-linux-x86-64.so.2 \
+   /usr/lib/x86_64-linux-gnu/crt1.o /usr/lib/x86_64-linux-gnu/crti.o \
+   test.o /usr/lib/x86_64-linux-gnu/crtn.o -lc -o test
+./test; echo $?
 ```
+
+This is exactly what `assembler.c` does. (`gcc test.s -o test` also works.)
 
 ---
 
-## Advanced: Manual Assembly
+## Requirements
 
-You can also use `as` (assembler) and `ld` (linker) separately:
-
-```bash
-# Assemble
-as test.s -o test.o
-
-# Link
-ld test.o -o test -lc -dynamic-linker /lib64/ld-linux-x86-64.so.2 -e main
-
-# Run
-./test
-```
-
-But using `gcc` is much simpler!
+- Linux on x86-64
+- GNU binutils (`as`, `ld`) on your `PATH`
+- glibc startup files in `/usr/lib/x86_64-linux-gnu/` (`crt1.o`, `crti.o`, `crtn.o`). This is the Debian/Ubuntu layout; on other distributions the paths in `assembler.c` may need changing.

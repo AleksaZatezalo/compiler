@@ -12,7 +12,7 @@ The compiler is being built incrementally with support for:
 
 - Lexical analysis (tokenization)
 - Parsing C syntax into an Abstract Syntax Tree (AST)
-- Semantic analysis and type checking
+- Semantic analysis and type checking (planned)
 - Lowering the AST into Three Address Code (TAC), an intermediate representation
 - Code generation for x86-64 assembly
 - Progressive feature implementation following the book's chapters
@@ -92,23 +92,25 @@ compiler/
 ├── assembler.c     # Assembler (assembly → executable)
 ├── compiler.c      # Main compiler program
 ├── Makefile        # Build system
-├── tests/          # Test cases
-│   ├── return_0.c
-│   ├── return_42.c
-│   └── return_100.c
-├── return_2.c      # Example test file
+├── run_tests.sh    # Test runner (used by make test-all)
+├── tests/          # Test cases (see tests/README.md)
+├── return_2.c      # Example input, used by make test
 ├── README.md       # This file
-└── TESTING.md      # Testing guide
+├── QUICKSTART.md   # 5-minute tutorial
+├── USAGE.md        # Usage guide
+├── TESTING.md      # Testing guide
+└── ARCHITECTURE.md # Design and internals
 ```
 
 ## Current Status
 
-### ✅ Completed (Chapter 1)
+### ✅ Completed (Chapter 1, most of Chapter 2)
 - **Lexical Analysis** - Tokenizes C source code into tokens
 - **Syntax Analysis** - Parses tokens into Abstract Syntax Tree (AST)
-- **Code Generation** - Generates x86-64 assembly from AST
-- **Test Suite** - Automated testing framework
-- **Working Compiler** - Can compile simple return statements to executable programs
+- **TAC Generation** - Lowers the AST into Three Address Code
+- **Code Generation** - Generates x86-64 assembly from TAC
+- **Assembling and Linking** - Runs `as` and `ld` to produce an executable
+- **Test Suite** - Automated testing framework (checks that each test compiles; it does not check exit codes yet)
 
 ### Supported C Features
 - `int main(void) { ... }` function definition
@@ -125,14 +127,15 @@ compiler/
 
 ## Requirements
 
-- GCC or Clang (for building the parser itself)
+- GCC or Clang (for building the compiler itself)
 - GNU Make
-- Linux, macOS, or WSL
+- GNU binutils (`as`, `ld`) and glibc's startup files (`crt1.o`, `crti.o`, `crtn.o`) in `/usr/lib/x86_64-linux-gnu/`
+- Linux on x86-64 (or WSL). macOS is not supported: the assembler stage relies on GNU `ld` and the Linux file layout.
 
 ## Testing
 
 ```bash
-# Run single test
+# Compile and run return_2.c
 make test
 
 # Run all tests
@@ -150,8 +153,7 @@ The test suite will automatically find and run all `.c` files in the `tests/` di
 - **[USAGE.md](USAGE.md)** - Detailed usage guide and common mistakes
 - **[TESTING.md](TESTING.md)** - Testing guide and debugging tips
 - **[ARCHITECTURE.md](ARCHITECTURE.md)** - Technical design and internals
-- **[ASSEMBLER_EXPLAINED.md](ASSEMBLER_EXPLAINED.md)** - Deep dive into `as` and `ld`
-- **[TOOLCHAIN.md](TOOLCHAIN.md)** - Visual guide to the complete compilation process
+- **[tests/README.md](tests/README.md)** - The test cases and their expected exit codes
 
 ## References
 

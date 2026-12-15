@@ -6,8 +6,12 @@
 #include "parser.h"
 #include "tac.h"
 
+// AST -> TAC lowering. The lower_* functions walk the AST and append
+// instructions to the current TacFunction through the emit_* helpers.
+
 // ===== TAC BUILDING HELPERS =====
 
+// Wrap an integer as a constant TAC value
 static TacVal make_constant(int value) {
     TacVal val;
     val.kind = TAC_VAL_CONSTANT;
@@ -32,6 +36,7 @@ static void emit(TacFunction *func, TacInstr instr) {
     func->instrs[func->count++] = instr;
 }
 
+// Append "return value"
 static void emit_return(TacFunction *func, TacVal value) {
     TacInstr instr;
     instr.type = TAC_RETURN;
@@ -39,6 +44,7 @@ static void emit_return(TacFunction *func, TacVal value) {
     emit(func, instr);
 }
 
+// Append "dst = op src"
 static void emit_unary(TacFunction *func, TacUnaryOp op, TacVal src, TacVal dst) {
     TacInstr instr;
     instr.type = TAC_UNARY;
@@ -83,6 +89,7 @@ static TacVal lower_expression(ASTNode *node, TacFunction *func) {
     exit(1);
 }
 
+// Lower a statement. A return evaluates its expression, then returns the result.
 static void lower_statement(ASTNode *node, TacFunction *func) {
     if (node->type == NODE_STATEMENT_RETURN) {
         TacVal value = lower_expression(node->return_stmt.expression, func);
@@ -94,6 +101,7 @@ static void lower_statement(ASTNode *node, TacFunction *func) {
     exit(1);
 }
 
+// Create a TacFunction for a function definition and lower its body into it
 static TacFunction* lower_function(ASTNode *node) {
     if (node->type != NODE_FUNCTION) {
         fprintf(stderr, "Error: expected a function in TAC generation\n");
@@ -127,6 +135,7 @@ TacProgram* generate_tac(ASTNode *ast) {
 
 // ===== TAC PRINTING (for debugging) =====
 
+// Print a value as it appears in TAC: "5" for a constant, "tmp.0" for a temporary
 static void print_tac_val(TacVal val) {
     if (val.kind == TAC_VAL_CONSTANT) {
         printf("%d", val.value);
@@ -135,6 +144,7 @@ static void print_tac_val(TacVal val) {
     }
 }
 
+// The C symbol for a unary operator, used when printing TAC
 static const char* unary_op_symbol(TacUnaryOp op) {
     switch (op) {
         case TAC_COMPLEMENT:
@@ -146,6 +156,7 @@ static const char* unary_op_symbol(TacUnaryOp op) {
     return "?";
 }
 
+// Print the function label, then one indented line per instruction
 void print_tac(TacProgram *program) {
     TacFunction *func = program->function;
     printf("%s:\n", func->name);

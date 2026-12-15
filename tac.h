@@ -53,19 +53,25 @@ typedef struct {
 // A function is a flat list of instructions in execution order
 typedef struct {
     char *name;
-    TacInstr *instrs;
-    int count;
-    int capacity;
+    TacInstr *instrs;       // heap-allocated, grows as instructions are emitted
+    int count;              // number of instructions in use
+    int capacity;           // allocated size of instrs
     int temp_count;         // number of temporaries used (sets the stack frame size)
 } TacFunction;
 
+// The whole program. For now it always holds exactly one function (main).
 typedef struct {
     TacFunction *function;
 } TacProgram;
 
-// TAC function declarations
+// Lower a NODE_PROGRAM AST into TAC. The AST is only read, not freed.
+// Release the result with free_tac(). Exits on an unsupported construct.
 TacProgram* generate_tac(struct ASTNode *ast);
+
+// Print the TAC in a readable form, e.g. "tmp.1 = ~tmp.0" (for debugging).
 void print_tac(TacProgram *program);
+
+// Free the program, its function and the instruction array. Accepts NULL.
 void free_tac(TacProgram *program);
 
 #endif // TAC_H

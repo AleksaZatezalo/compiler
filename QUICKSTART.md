@@ -18,11 +18,13 @@ make
 
 You should see:
 ```
-gcc -c compiler.c -o compiler.o
-gcc -c lexer.c -o lexer.o
-gcc -c parser.c -o parser.o
-gcc -c codegen.c -o codegen.o
-gcc -o compiler compiler.o lexer.o parser.o codegen.o
+gcc -Wall -Wextra -std=c99 -g -c compiler.c -o compiler.o
+gcc -Wall -Wextra -std=c99 -g -c lexer.c -o lexer.o
+gcc -Wall -Wextra -std=c99 -g -c parser.c -o parser.o
+gcc -Wall -Wextra -std=c99 -g -c tac.c -o tac.o
+gcc -Wall -Wextra -std=c99 -g -c codegen.c -o codegen.o
+gcc -Wall -Wextra -std=c99 -g -c assembler.c -o assembler.o
+gcc -Wall -Wextra -std=c99 -g -o compiler compiler.o lexer.o parser.o tac.o codegen.o assembler.o
 ```
 
 ### 2. Create a Test Program
@@ -43,6 +45,11 @@ EOF
 
 You'll see:
 ```
+=== Three Address Code ===
+main:
+    return 42
+==========================
+
 === Generated Assembly ===
     .section .text
     .globl main
@@ -50,6 +57,7 @@ main:
     pushq   %rbp
     movq    %rsp, %rbp
     movl    $42, %eax
+    movq    %rbp, %rsp
     popq    %rbp
     ret
 ==========================
@@ -74,16 +82,11 @@ Output: `42` ✅
 ## What Just Happened?
 
 ```
-hello.c          →  hello.s         →  hello (executable)
-(C source)          (assembly)         (machine code)
-
-int main() {        .globl main        01001000 01010011...
-  return 42;        movl $42, %eax     (binary)
-}                   ret
+hello.c     →  tokens  →  AST  →  TAC        →  assembly         →  hello (executable)
+(C source)                         return 42     movl $42, %eax      (machine code)
 ```
 
-Our compiler did: `hello.c → hello.s`  
-GCC did: `hello.s → hello`
+The compiler ran every step itself: lexing, parsing, lowering to Three Address Code (TAC), and generating x86-64 assembly. For the last step it called the GNU assembler (`as`) and linker (`ld`). See [ARCHITECTURE.md](ARCHITECTURE.md) for details.
 
 ---
 
@@ -99,19 +102,27 @@ Expected output:
 Running Parser Tests
 ======================================
 
+Testing complement ... PASS
+Testing complement_nested ... PASS
+Testing negate ... PASS
+Testing negate_complement ... PASS
+Testing neg ... FAIL
 Testing return_0 ... PASS
 Testing return_100 ... PASS
 Testing return_42 ... PASS
+Testing unary_deep ... PASS
 
 ======================================
 Test Results
 ======================================
-Total:  3
-Passed: 3
-Failed: 0
+Total:  9
+Passed: 8
+Failed: 1
 
-All tests passed!
+Some tests failed
 ```
+
+`neg` is expected to fail for now: it uses parentheses, which aren't supported yet.
 
 ---
 
@@ -127,6 +138,11 @@ echo 'int main(void) { return 0; }' > zero.c
 echo 'int main(void) { return 255; }' > max.c
 ./compiler max.c max && ./max; echo $?
 # Output: 255
+
+# Unary operators
+echo 'int main(void) { return ~-2; }' > unary.c
+./compiler unary.c unary && ./unary; echo $?
+# Output: 1
 ```
 
 ---
@@ -136,7 +152,7 @@ echo 'int main(void) { return 255; }' > max.c
 | Command | What It Does |
 |---------|--------------|
 | `make` | Build the compiler |
-| `make test` | Compile return_2.c and show assembly |
+| `make test` | Compile and run return_2.c |
 | `make test-all` | Run all tests |
 | `make clean` | Remove build files |
 | `make help` | Show all commands |
@@ -151,7 +167,9 @@ compiler/           # Your current directory
 ├── compiler.c      # Main program
 ├── lexer.c/h       # Tokenizer
 ├── parser.c/h      # AST builder
-├── codegen.c/h     # Assembly generator
+├── tac.c/h         # AST → Three Address Code
+├── codegen.c/h     # TAC → assembly
+├── assembler.c/h   # Runs as + ld to make the executable
 ├── Makefile        # Build system
 └── tests/          # Test files
 ```
@@ -165,10 +183,10 @@ compiler/           # Your current directory
 **Problem:** Compiler not built  
 **Solution:** Run `make` first
 
-### "Permission denied: ./hello"
+### "Error: Assembly failed" / "Error: Linking failed"
 
-**Problem:** Trying to run assembly file  
-**Solution:** Assemble it first with `gcc hello.s -o hello`
+**Problem:** `as` or `ld` is missing, or the C startup files aren't in `/usr/lib/x86_64-linux-gnu/`  
+**Solution:** Install binutils and the libc development files (e.g. `sudo apt install binutils libc6-dev`)
 
 ### "No such file or directory"
 
@@ -189,12 +207,13 @@ compiler/           # Your current directory
    ```bash
    cat lexer.c      # See how tokenization works
    cat parser.c     # See how parsing works
+   cat tac.c        # See how the AST becomes TAC
    cat codegen.c    # See how code generation works
    ```
 
 3. **Follow the book:**
-   This implements Chapter 1 of "Writing a C Compiler"  
-   Continue to Chapter 2 for unary operators!
+   This implements Chapter 1 and most of Chapter 2 of "Writing a C Compiler".
+   Next up: parenthesized expressions, then binary operators (Chapter 3).
 
 ---
 

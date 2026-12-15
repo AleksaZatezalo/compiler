@@ -10,7 +10,7 @@
 // Assemble assembly code to executable using 'as' (assembler) and 'ld' (linker)
 // This does NOT use GCC - it directly invokes the GNU binutils tools
 int assemble(const char *assembly_code, const char *output_file) {
-    // Temporary files
+    // Temporary files (fixed names: concurrent runs would overwrite each other)
     const char *temp_asm = "/tmp/compiler_temp.s";
     const char *temp_obj = "/tmp/compiler_temp.o";
     

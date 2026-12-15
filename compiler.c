@@ -9,7 +9,17 @@
 #include "codegen.h"
 #include "assembler.h"
 
-// Read source file into string
+// Compiler driver: runs every stage in order and wires them together.
+//
+//   source -> tokenize() -> parse_program() -> generate_tac() -> generate_code() -> assemble()
+//            tokens         AST                TAC               assembly text      executable
+//
+// The TAC and the assembly are printed to stdout along the way. Any stage
+// before assemble() exits the program itself on error.
+//
+// Usage: ./compiler <source.c> <output executable>
+
+// Read source file into a heap-allocated, NUL-terminated string (exits on error)
 static char* read_file(const char *filename) {
     FILE *file = fopen(filename, "r");
     if (!file) {

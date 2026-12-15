@@ -6,6 +6,12 @@
 #include <stdarg.h>
 #include "codegen.h"
 
+// TAC -> x86-64 assembly. Each TAC instruction is translated on its own into a
+// short, fixed instruction sequence; there is no register allocation or
+// optimization yet.
+
+// ===== STRING BUILDER =====
+
 // Helper to append to a dynamically growing string
 typedef struct {
     char *data;
@@ -13,6 +19,7 @@ typedef struct {
     size_t capacity;
 } StringBuilder;
 
+// Create an empty builder with a small initial buffer
 static StringBuilder* sb_create() {
     StringBuilder *sb = malloc(sizeof(StringBuilder));
     sb->capacity = 1024;
@@ -22,6 +29,7 @@ static StringBuilder* sb_create() {
     return sb;
 }
 
+// Append a string, doubling the buffer until it fits
 static void sb_append(StringBuilder *sb, const char *str) {
     size_t str_len = strlen(str);
     while (sb->length + str_len + 1 > sb->capacity) {
@@ -32,6 +40,8 @@ static void sb_append(StringBuilder *sb, const char *str) {
     sb->length += str_len;
 }
 
+// Append printf-style formatted text. Each call is limited to 511 characters
+// (longer output is truncated), which is plenty for one line of assembly.
 static void sb_append_fmt(StringBuilder *sb, const char *fmt, ...) {
     char buffer[512];
     va_list args;
@@ -41,11 +51,14 @@ static void sb_append_fmt(StringBuilder *sb, const char *fmt, ...) {
     sb_append(sb, buffer);
 }
 
+// Free the builder and hand ownership of its string to the caller
 static char* sb_finalize(StringBuilder *sb) {
     char *result = sb->data;
     free(sb);
     return result;
 }
+
+// ===== TAC -> ASSEMBLY =====
 
 // Each temporary lives in its own 4-byte stack slot below the saved %rbp:
 // tmp.0 -> -4(%rbp), tmp.1 -> -8(%rbp), and so on.
@@ -112,7 +125,8 @@ static void generate_instruction(TacInstr *instr, StringBuilder *sb) {
     }
 }
 
-// Generate code for a function
+// Generate code for a function. The epilogue is emitted by the return
+// instruction, so every function body must end in a TAC_RETURN.
 static void generate_function(TacFunction *func, StringBuilder *sb) {
     // Function label and prologue
     sb_append_fmt(sb, "    .globl %s\n", func->name);
@@ -121,6 +135,7 @@ static void generate_function(TacFunction *func, StringBuilder *sb) {
     sb_append(sb, "    movq    %rsp, %rbp\n");
     
     // Reserve stack space for the temporaries, rounded up to a multiple of 16
+    // (the System V ABI requires %rsp to be 16-byte aligned at calls)
     int frame_size = (func->temp_count * TEMP_SLOT_SIZE + 15) / 16 * 16;
     if (frame_size > 0) {
         sb_append_fmt(sb, "    subq    $%d, %%rsp\n", frame_size);

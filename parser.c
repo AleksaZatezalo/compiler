@@ -5,7 +5,10 @@
 #include <string.h>
 #include "parser.h"
 
-// Global token list and current position
+// Recursive-descent parser: each parse_* function below handles one grammar
+// rule from parser.h, consuming tokens and returning the AST node it built.
+
+// Global token list and current position (set by parse_program)
 Token **tokens;
 int current_token = 0;
 
@@ -39,6 +42,8 @@ ASTNode* create_node(NodeType type) {
 }
 
 // Parse expression: an integer literal, or a unary operator applied to an expression
+//   <exp> ::= <int> | <unop> <exp>
+// The recursion is what lets unary operators nest, e.g. ~-2 is ~(-(2)).
 ASTNode* parse_expression() {
     Token *token = next_token();
     
@@ -60,6 +65,7 @@ ASTNode* parse_expression() {
 }
 
 // Parse statement: currently just return statements
+//   <statement> ::= "return" <exp> ";"
 ASTNode* parse_statement() {
     expect_token(TOKEN_RETURN);
     
@@ -89,7 +95,8 @@ ASTNode* parse_function() {
     return node;
 }
 
-// Parse program: currently just one function
+// Parse program: currently just one function, followed by end of input
+//   <program> ::= <function> EOF
 ASTNode* parse_program(Token **token_array) {
     tokens = token_array;
     current_token = 0;
@@ -104,6 +111,7 @@ ASTNode* parse_program(Token **token_array) {
 
 // ===== AST MEMORY MANAGEMENT =====
 
+// Free children first, then the node itself (post-order)
 void free_ast(ASTNode *node) {
     if (!node) return;
     
@@ -137,6 +145,7 @@ void free_ast(ASTNode *node) {
 
 // ===== AST PRINTING (for debugging) =====
 
+// Print this node on its own line, then its children one level deeper
 void print_ast(ASTNode *node, int indent) {
     if (!node) return;
     
@@ -177,6 +186,8 @@ void print_ast(ASTNode *node, int indent) {
 }
 
 // ===== MAIN (for testing parser standalone) =====
+// Built only by `make parser` (which defines PARSER_STANDALONE). Prints the
+// tokens and the AST for a source file without generating any code.
 
 #ifdef PARSER_STANDALONE
 int main(int argc, char *argv[]) {
