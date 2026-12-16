@@ -14,9 +14,9 @@ This directory contains test cases for the C compiler.
 | `negate.c` | `-5` | 251 |
 | `negate_complement.c` | `~-2` | 1 |
 | `unary_deep.c` | `-~-~~-~2` | 254 |
-| `neg.c` | `~(-2)` | 1 (currently fails to compile) |
+| `neg.c` | `~(-2)` | 1 |
 
-`unary_deep.c` exercises seven temporaries. `neg.c` needs parenthesized expressions, which the parser doesn't support yet.
+`unary_deep.c` exercises seven temporaries. `neg.c` exercises a parenthesized expression.
 
 ## Running Tests
 
@@ -56,6 +56,6 @@ int main(void) {
 }
 ```
 
-where `<expression>` is an integer literal preceded by any number of `~` and `-` operators.
+where `<expression>` is an integer literal preceded by any number of `~` and `-` operators, optionally wrapped in parentheses.
 
 More complex features will be added as the compiler develops.

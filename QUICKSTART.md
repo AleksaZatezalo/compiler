@@ -106,7 +106,7 @@ Testing complement ... PASS
 Testing complement_nested ... PASS
 Testing negate ... PASS
 Testing negate_complement ... PASS
-Testing neg ... FAIL
+Testing neg ... PASS
 Testing return_0 ... PASS
 Testing return_100 ... PASS
 Testing return_42 ... PASS
@@ -116,13 +116,11 @@ Testing unary_deep ... PASS
 Test Results
 ======================================
 Total:  9
-Passed: 8
-Failed: 1
+Passed: 9
+Failed: 0
 
-Some tests failed
+All tests passed!
 ```
-
-`neg` is expected to fail for now: it uses parentheses, which aren't supported yet.
 
 ---
 
@@ -212,8 +210,8 @@ compiler/           # Your current directory
    ```
 
 3. **Follow the book:**
-   This implements Chapter 1 and most of Chapter 2 of "Writing a C Compiler".
-   Next up: parenthesized expressions, then binary operators (Chapter 3).
+   This implements Chapters 1 and 2 of "Writing a C Compiler".
+   Next up: binary operators (Chapter 3).
 
 ---
 

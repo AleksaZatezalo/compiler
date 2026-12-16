@@ -104,7 +104,7 @@ compiler/
 
 ## Current Status
 
-### ✅ Completed (Chapter 1, most of Chapter 2)
+### ✅ Completed (Chapters 1 and 2)
 - **Lexical Analysis** - Tokenizes C source code into tokens
 - **Syntax Analysis** - Parses tokens into Abstract Syntax Tree (AST)
 - **TAC Generation** - Lowers the AST into Three Address Code
@@ -117,9 +117,9 @@ compiler/
 - `return <expression>;` statements
 - Integer literals
 - Unary operators `~` (bitwise complement) and `-` (negation), which can be nested, e.g. `~-2`
+- Parenthesized expressions, e.g. `~(-2)`
 
 ### 📋 Next Steps (Following the Book)
-- Chapter 2 (remaining): Parenthesized expressions, e.g. `~(-2)` (see `tests/neg.c`)
 - Chapter 3: Binary operators
 - Chapter 4: Logical operators and control flow
 - Chapter 5: Local variables

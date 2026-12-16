@@ -49,7 +49,7 @@ Output: [TOKEN_INT] [TOKEN_MAIN] [TOKEN_LPAREN] [TOKEN_VOID] ...
 - `ASTNode* parse_function()` - Parses function definition
 - `ASTNode* parse_statement()` - Parses statements (return)
 - `ASTNode* parse_expression(int min_precedence)` - Parses an expression, including binary operators, using precedence climbing (see **Operator Precedence** below). `parse_statement` passes `0`, which accepts every operator
-- `ASTNode* parse_factor()` - Parses an integer literal, or a unary `~` / `-` applied to another factor, so they nest
+- `ASTNode* parse_factor()` - Parses an integer literal, a unary `~` / `-` applied to another factor (so they nest), or a parenthesized expression
 - `void free_ast(ASTNode *)` - Memory cleanup
 - `void print_ast(ASTNode *, int)` - Debug output
 
@@ -80,7 +80,7 @@ Output AST:
 - 10: `&&`
 - 5: `||`
 
-The table is the `binary_ops` array in `parser.c`. `parse_expression(min_precedence)` parses one factor, then keeps absorbing binary operators whose precedence is at least `min_precedence`. Each operator's right operand is parsed with a minimum one higher than the operator's own, so an operator of equal precedence is left for the loop (`1 - 2 - 3` is `(1 - 2) - 3`) while a tighter one is absorbed into the operand (`1 + 2 * 3` is `1 + (2 * 3)`). Unary operators are part of a factor, so they bind tighter than every binary operator (`-2 * 3` is `(-2) * 3`).
+The table is the `binary_ops` array in `parser.c`. `parse_expression(min_precedence)` parses one factor, then keeps absorbing binary operators whose precedence is at least `min_precedence`. Each operator's right operand is parsed with a minimum one higher than the operator's own, so an operator of equal precedence is left for the loop (`1 - 2 - 3` is `(1 - 2) - 3`) while a tighter one is absorbed into the operand (`1 + 2 * 3` is `1 + (2 * 3)`). Unary operators are part of a factor, so they bind tighter than every binary operator (`-2 * 3` is `(-2) * 3`). Parentheses are part of a factor too: inside them `parse_expression` starts over at precedence `0`, so `(1 + 2) * 3` adds first. They leave no node in the AST and need nothing from the lexer or the TAC generator: `(` and `)` are ordinary tokens, and the shape of the tree already says how the expression is grouped.
 
 **Example** (`return 1 + 2 * 3;`):
 ```
@@ -92,7 +92,17 @@ Return Statement
       Int Literal: 3
 ```
 
-Parenthesized expressions and the unary `!` are not parsed yet. The later stages only partly handle `NODE_EXPRESSION_BINARY`: TAC generation lowers `&&` and `||` (see below) and stops with "unsupported binary operator" for the other binary operators, and code generation cannot translate the jump instructions that `&&` and `||` produce yet.
+**Example** (`return (1 + 2) * 3;`):
+```
+Return Statement
+  Binary Operator: Multiply (*)
+    Binary Operator: Add (+)
+      Int Literal: 1
+      Int Literal: 2
+    Int Literal: 3
+```
+
+The unary `!` is not parsed yet. The later stages only partly handle `NODE_EXPRESSION_BINARY`: TAC generation lowers `&&` and `||` (see below) and stops with "unsupported binary operator" for the other binary operators, and code generation cannot translate the jump instructions that `&&` and `||` produce yet.
 
 ---
 
@@ -381,7 +391,7 @@ Each component is responsible for cleaning up its allocations:
 - `negate.c` - Returns `-5` (exit code 251)
 - `negate_complement.c` - Returns `~-2` (exit code 1)
 - `unary_deep.c` - Returns `-~-~~-~2` (exit code 254; seven temporaries)
-- `neg.c` - Returns `~(-2)`; needs parenthesized expressions, so it currently fails
+- `neg.c` - Returns `~(-2)` (exit code 1; a parenthesized expression)
 
 ### Test Script (`run_tests.sh`)
 Automatically:

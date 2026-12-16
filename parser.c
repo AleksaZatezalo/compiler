@@ -75,11 +75,17 @@ static const BinaryOpInfo* find_binary_op(TokenType type) {
     return NULL;
 }
 
-// Parse factor: an integer literal, or a unary operator applied to a factor
-//   <factor> ::= <int> | <unop> <factor>
+// Defined below; a parenthesized factor contains a whole expression.
+ASTNode* parse_expression(int min_precedence);
+
+// Parse factor: an integer literal, a unary operator applied to a factor, or a
+// parenthesized expression
+//   <factor> ::= <int> | <unop> <factor> | "(" <exp> ")"
 // The recursion is what lets unary operators nest, e.g. ~-2 is ~(-(2)). A factor
-// never contains a binary operator, which is why unary operators bind tighter:
-// -2 * 3 is (-2) * 3.
+// contains a binary operator only inside parentheses, which is why unary
+// operators bind tighter: -2 * 3 is (-2) * 3. Inside parentheses the expression
+// starts over at the lowest precedence, so (1 + 2) * 3 adds first. The
+// parentheses leave no node in the tree; they only decide how it is grouped.
 ASTNode* parse_factor() {
     Token *token = next_token();
     
@@ -96,7 +102,13 @@ ASTNode* parse_factor() {
         return node;
     }
     
-    fprintf(stderr, "Parse error: expected number or unary operator in expression\n");
+    if (token->type == TOKEN_LPAREN) {
+        ASTNode *inner = parse_expression(0);
+        expect_token(TOKEN_RPAREN);
+        return inner;
+    }
+
+    fprintf(stderr, "Parse error: expected number, unary operator or '(' in expression\n");
     exit(1);
 }
 

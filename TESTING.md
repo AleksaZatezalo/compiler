@@ -51,7 +51,7 @@ Testing complement ... PASS
 Testing complement_nested ... PASS
 Testing negate ... PASS
 Testing negate_complement ... PASS
-Testing neg ... FAIL
+Testing neg ... PASS
 Testing return_0 ... PASS
 Testing return_100 ... PASS
 Testing return_42 ... PASS
@@ -61,13 +61,11 @@ Testing unary_deep ... PASS
 Test Results
 ======================================
 Total:  9
-Passed: 8
-Failed: 1
+Passed: 9
+Failed: 0
 
-Some tests failed
+All tests passed!
 ```
-
-`neg` fails on purpose for now: it uses parentheses, which aren't supported yet.
 
 **Important:** a test passes if the compiler succeeds and produces an executable. The script does **not** run the executable, so a wrong exit code is not caught. Check exit codes by hand (see Manual Testing).
 
@@ -120,7 +118,7 @@ int main(void) {
 }
 ```
 
-Where `<expression>` is an integer literal, optionally preceded by any number of `~` and `-` operators (e.g. `~-2`). Parentheses are not supported yet.
+Where `<expression>` is an integer literal, optionally preceded by any number of `~` and `-` operators (e.g. `~-2`), and optionally wrapped in parentheses (e.g. `~(-2)`).
 
 It helps to note the expected exit code in a comment or in `tests/README.md`, since the script doesn't check it.
 
@@ -167,7 +165,7 @@ Current tests cover:
 - ✅ Simple return statements
 - ✅ Different integer values (0, 2, 42, 100)
 - ✅ Unary `~` and `-`, including nesting (`~~5`, `~-2`, `-~-~~-~2`)
-- ⏳ Parenthesized expressions (`neg.c`, currently failing)
+- ✅ Parenthesized expressions (`neg.c`)
 
 Future tests will cover:
 - ⏳ Checking exit codes automatically

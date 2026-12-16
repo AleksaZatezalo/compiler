@@ -12,7 +12,7 @@
 //   <function>   ::= "int" "main" "(" "void" ")" "{" <statement> "}"
 //   <statement>  ::= "return" <exp> ";"
 //   <exp>        ::= <factor> | <exp> <binop> <exp>
-//   <factor>     ::= <int> | <unop> <factor>
+//   <factor>     ::= <int> | <unop> <factor> | "(" <exp> ")"
 //   <unop>       ::= "~" | "-"
 //   <binop>      ::= "*" | "/" | "%" | "+" | "-" | "<" | "<=" | ">" | ">="
 //                  | "==" | "!=" | "&&" | "||"
@@ -29,7 +29,9 @@
 //    5   ||
 //
 // Unary operators are part of <factor>, so they bind tighter than every binary
-// operator: -2 * 3 is (-2) * 3.
+// operator: -2 * 3 is (-2) * 3. Parentheses are part of <factor> too: inside
+// them an expression starts over at the lowest precedence, so (1 + 2) * 3 adds
+// first. They leave no node in the tree, only the grouping they force.
 //
 // Any syntax error prints a message and exits the program.
 

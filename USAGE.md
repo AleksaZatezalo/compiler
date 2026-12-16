@@ -71,15 +71,18 @@ int main(void) {
 }
 ```
 
-where `<expression>` is an integer literal, optionally preceded by any number of the unary operators `~` (bitwise complement) and `-` (negation):
+where `<expression>` is an integer literal, optionally preceded by any number of the unary operators `~` (bitwise complement) and `-` (negation), and optionally wrapped in parentheses:
 
 ```c
 return 42;
 return ~2;       // exit code 253
 return -~-2;     // exit code 255
+return ~(-2);    // exit code 1
+return -(-2);    // exit code 2
+return ((7));    // exit code 7
 ```
 
-Not supported yet: parentheses (`~(-2)`), `--` (rejected, since it is the decrement operator), binary operators, variables, other functions, and anything else.
+Not supported yet: `--` (rejected, since it is the decrement operator), binary operators, variables, other functions, and anything else.
 
 ---
 
@@ -106,7 +109,7 @@ echo $?    # Prints ls's exit code, not ./test's
 
 ```c
 return --2;   // Parse error: -- is one token (decrement), not two minus signs
-return -(-2); // Not supported yet (needs parentheses)
+return -(-2); // OK: parentheses keep the two minus signs apart
 return - -2;  // OK: a space makes it two separate minus signs
 ```
 
