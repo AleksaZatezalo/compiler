@@ -76,6 +76,30 @@ Token* lex(char **input) {
         (*input)++;
         return token;
     }
+    if (**input == '+') {
+        token->type = TOKEN_PLUS;
+        token->value = strdup("+");
+        (*input)++;
+        return token;
+    }
+    if (**input == '*') {
+        token->type = TOKEN_MULTIPLY;
+        token->value = strdup("*");
+        (*input)++;
+        return token;
+    }
+    if (**input == '/') {
+        token->type = TOKEN_DIVIDE;
+        token->value = strdup("/");
+        (*input)++;
+        return token;
+    }
+    if (**input == '%') {
+        token->type = TOKEN_REMAINDER;
+        token->value = strdup("%");
+        (*input)++;
+        return token;
+    }
 
     // Logical and relational operators. The longest match wins ("!=" is one
     // token, not '!' then '='). '&', '|' and '=' only count in pairs; a lone

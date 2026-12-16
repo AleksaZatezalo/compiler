@@ -25,7 +25,10 @@ The compiler outputs executables directly (default: `a.out`).
 **Token Types**:
 - Keywords: `int`, `main`, `void`, `return`
 - Symbols: `(`, `)`, `{`, `}`, `;`
-- Operators: `~` (`TOKEN_TILDE`), `-` (`TOKEN_MINUS`), and `--` (`TOKEN_DECREMENT`, lexed as one token so `--2` is rejected instead of being read as `-(-2)`; the parser does not accept it yet)
+- Arithmetic operators: `~` (`TOKEN_TILDE`), `-` (`TOKEN_MINUS`), `+` (`TOKEN_PLUS`), `*` (`TOKEN_MULTIPLY`), `/` (`TOKEN_DIVIDE`), `%` (`TOKEN_REMAINDER`), and `--` (`TOKEN_DECREMENT`, lexed as one token so `--2` is rejected instead of being read as `-(-2)`; the parser does not accept it yet)
+- Logical operators: `!` (`TOKEN_NOT`), `&&` (`TOKEN_LOGICAL_AND`), `||` (`TOKEN_LOGICAL_OR`)
+- Relational operators: `==` (`TOKEN_EQUAL`), `!=` (`TOKEN_NOT_EQUAL`), `<` (`TOKEN_LESS_THAN`), `>` (`TOKEN_GREATER_THAN`), `<=` (`TOKEN_LESS_OR_EQUAL`), `>=` (`TOKEN_GREATER_OR_EQUAL`)
+- The longest match wins, so `!=`, `<=` and `>=` are single tokens. A lone `&`, `|` or `=` is an unrecognized character (bitwise operators and assignment are not supported yet)
 - Literals: Integer numbers
 - Special: `TOKEN_EOF`
 

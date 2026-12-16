@@ -21,6 +21,10 @@ typedef enum {
     TOKEN_TILDE,            // ~
     TOKEN_MINUS,            // -
     TOKEN_DECREMENT,        // -- (lexed so "--2" is rejected rather than read as -(-2))
+    TOKEN_PLUS,             // +
+    TOKEN_MULTIPLY,         // *
+    TOKEN_DIVIDE,           // /
+    TOKEN_REMAINDER,        // %
     TOKEN_NOT,              // !
     TOKEN_LOGICAL_AND,      // &&
     TOKEN_LOGICAL_OR,       // ||
