@@ -5,6 +5,9 @@
 # If tests/expected_exit_codes.txt has a line "<test name> <exit code>" for the
 # test, the executable is also RUN and must exit with that code. A test with no
 # entry only has to compile.
+# POISON_STACK=1 ./run_tests.sh fills the stack with junk before each test program
+# starts (tests/support/poison_stack.c), so generated code that reads a stack slot
+# it never wrote fails instead of getting lucky with zeros.
 # Exits 0 if every test passed, 1 otherwise. Run from the project root.
 
 # Colors for output
@@ -45,6 +48,19 @@ if command -v timeout > /dev/null 2>&1; then
     RUNNER="timeout 10"
 fi
 
+# With POISON_STACK=1, build the library that fills each test program's stack
+# with junk (it is loaded into the test programs only, not into the compiler)
+POISON_LIB=""
+if [ -n "$POISON_STACK" ]; then
+    POISON_LIB="$(pwd)/test_poison_stack.so"
+    if ! gcc -O0 -fPIC -shared -o "$POISON_LIB" tests/support/poison_stack.c; then
+        echo -e "${RED}Error: could not build the stack poisoning library${NC}"
+        exit 1
+    fi
+    echo "Stack poisoning is ON: test programs start with junk on the stack"
+    echo ""
+fi
+
 # Function to run a single test
 run_test() {
     local test_file=$1
@@ -66,7 +82,7 @@ run_test() {
                 echo -e "${GREEN}PASS${NC}"
                 PASSED=$((PASSED + 1))
             else
-                $RUNNER "./$output_file"
+                LD_PRELOAD="$POISON_LIB" $RUNNER "./$output_file"
                 local actual=$?
                 if [ "$actual" = "$expected" ]; then
                     echo -e "${GREEN}PASS${NC}"
@@ -99,6 +115,8 @@ else
     echo "Testing with return_2.c only"
     run_test "return_2.c"
 fi
+
+[ -n "$POISON_LIB" ] && rm -f "$POISON_LIB"
 
 echo ""
 echo "======================================"

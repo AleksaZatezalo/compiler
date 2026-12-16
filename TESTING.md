@@ -21,8 +21,9 @@ make test-verbose
 | Command | Description |
 |---------|-------------|
 | `make test` | Compile and run `return_2.c`, showing TAC, assembly and the exit code |
-| `make test-all` | Compile all tests in `tests/` directory |
-| `make test-verbose` | Compile all tests showing full output |
+| `make test-all` | Compile all tests in `tests/`, run them, and check their exit codes |
+| `POISON_STACK=1 make test-all` | The same, with the stack filled with junk before each program starts. Catches generated code that reads a stack slot it never wrote, which a clean (all-zero) stack can hide |
+| `make test-verbose` | Compile all tests showing full output (does not run them) |
 | `./run_tests.sh` | Run test script directly |
 
 ## Manual Testing
