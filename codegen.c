@@ -122,6 +122,16 @@ static void generate_instruction(TacInstr *instr, StringBuilder *sb) {
         case TAC_UNARY:
             generate_unary(instr, sb);
             break;
+        case TAC_COPY:
+        case TAC_JUMP:
+        case TAC_JUMP_IF_ZERO:
+        case TAC_JUMP_IF_NOT_ZERO:
+        case TAC_LABEL:
+            // TAC generation emits these for && and ||, but they are not
+            // translated to assembly yet. Stop here rather than silently drop
+            // them, which would compile to a wrong program.
+            fprintf(stderr, "Error: unsupported TAC instruction in code generation\n");
+            exit(1);
     }
 }
 

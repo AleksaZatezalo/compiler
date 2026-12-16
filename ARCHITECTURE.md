@@ -92,13 +92,13 @@ Return Statement
       Int Literal: 3
 ```
 
-Parenthesized expressions and the unary `!` are not parsed yet. The later stages do not handle `NODE_EXPRESSION_BINARY` either: a program that uses a binary operator parses, then stops in TAC generation with "unsupported expression".
+Parenthesized expressions and the unary `!` are not parsed yet. The later stages only partly handle `NODE_EXPRESSION_BINARY`: TAC generation lowers `&&` and `||` (see below) and stops with "unsupported binary operator" for the other binary operators, and code generation cannot translate the jump instructions that `&&` and `||` produce yet.
 
 ---
 
 ### 3. TAC Generator (`tac.h`, `tac.c`)
 
-**Purpose**: Lowers the AST into Three Address Code (TAC), a flat list of simple instructions that sits between the AST and the assembly. Every instruction has at most three operands (two sources and one destination), so nested expressions are broken into single steps whose results are stored in temporaries (`tmp.0`, `tmp.1`, ...).
+**Purpose**: Lowers the AST into Three Address Code (TAC), a flat list of simple instructions that sits between the AST and the assembly. Every instruction has at most three operands (two sources and one destination), so nested expressions are broken into single steps whose results are stored in temporaries (`tmp.0`, `tmp.1`, ...). Control flow (the short-circuit operators `&&` and `||`) is expressed with labels and jumps.
 
 **Key Functions**:
 - `TacProgram* generate_tac(ASTNode *ast)` - Entry point, lowers the whole program
@@ -112,8 +112,17 @@ Parenthesized expressions and the unary `!` are not parsed yet. The later stages
 **TAC Instructions** (`TacInstr`):
 - `TAC_RETURN` - `return value`
 - `TAC_UNARY` - `dst = op src`, where `op` is `TAC_COMPLEMENT` (`~`) or `TAC_NEGATE` (`-`)
+- `TAC_COPY` - `dst = src`
+- `TAC_JUMP` - `jump target`: continue at a label
+- `TAC_JUMP_IF_ZERO` - `jump_if_zero condition, target`: jump if the condition is zero, otherwise fall through to the next instruction
+- `TAC_JUMP_IF_NOT_ZERO` - `jump_if_not_zero condition, target`: jump if the condition is not zero, otherwise fall through
+- `TAC_LABEL` - `name:`, the position that jumps to `name` land on
 
-**How it works**: `lower_expression` walks the expression tree depth first. An integer literal becomes a constant and emits nothing. A unary expression lowers its operand first, then emits one instruction that stores its result in a new temporary. Instruction order is therefore evaluation order (innermost operation first), and each temporary is assigned exactly once. `TacFunction.temp_count` records how many temporaries were used so the code generator can size the stack frame.
+**Labels** (`TacLabel`) are a prefix plus a number, printed like `and_false.0`. The numbers count up across the whole program, so every label is unique; the prefix only makes the output readable.
+
+**How it works**: `lower_expression` walks the expression tree depth first. An integer literal becomes a constant and emits nothing. A unary expression lowers its operand first, then emits one instruction that stores its result in a new temporary. Instruction order is therefore evaluation order (innermost operation first), and each temporary is assigned exactly once (the result of `&&` / `||` is the one exception: it is assigned in two places, but only one of them runs). `TacFunction.temp_count` records how many temporaries were used so the code generator can size the stack frame.
+
+**Short-circuit evaluation**: `&&` and `||` must not evaluate their right operand when the left one already decides the result (`0 && x` is `0`, `1 || x` is `1`), so they cannot be a single instruction like the other operators. `lower_logical_and` emits the left operand, then `jump_if_zero` to a false label, then the right operand, then another `jump_if_zero`. The right operand's instructions come after the first jump, so a zero left operand skips them. Falling through both jumps means the result is `1`; the false label sets it to `0`. `lower_logical_or` is the mirror image: `jump_if_not_zero` to a true label, with the two results swapped. The result is always exactly `0` or `1`. Other binary operators are not lowered yet: TAC generation stops with "unsupported binary operator".
 
 `tac.h` only forward-declares the AST type, so the code generator never depends on the AST.
 
@@ -124,6 +133,21 @@ main:
     tmp.1 = ~tmp.0
     return tmp.1
 ```
+
+**Example** (`return 1 && -2;`):
+```
+main:
+    jump_if_zero 1, and_false.0
+    tmp.0 = -2
+    jump_if_zero tmp.0, and_false.0
+    tmp.1 = 1
+    jump and_end.1
+and_false.0:
+    tmp.1 = 0
+and_end.1:
+    return tmp.1
+```
+If the left operand were `0`, the first jump would skip `tmp.0 = -2` altogether.
 
 ---
 
@@ -161,6 +185,8 @@ main:                       # Function label
 **Unary Operators**: `dst = op src` copies `src` into `dst`'s slot (through `%r10d` when `src` is also a temporary, because `movl` cannot take two memory operands), then applies one instruction to the slot in place:
 - `~` → `notl` (flip every bit)
 - `-` → `negl` (two's-complement negation)
+
+**Not supported yet**: TAC generation emits `TAC_COPY`, `TAC_JUMP`, `TAC_JUMP_IF_ZERO`, `TAC_JUMP_IF_NOT_ZERO` and `TAC_LABEL` for `&&` and `||`, but the code generator cannot translate them. It stops with "unsupported TAC instruction in code generation" instead of silently skipping them, which would produce a wrong program.
 
 **Example** (`return ~-2;`):
 ```asm

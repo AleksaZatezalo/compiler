@@ -4,7 +4,9 @@
 // Three Address Code (TAC): a flat list of simple instructions that sits between
 // the AST and the assembly. Every instruction has at most three operands (two
 // sources and one destination), so nested expressions are broken into single
-// steps that store their results in temporaries (tmp.0, tmp.1, ...).
+// steps that store their results in temporaries (tmp.0, tmp.1, ...). Control
+// flow is expressed with labels and jumps; for now they are only emitted to
+// short-circuit the logical operators && and ||.
 
 // Forward declaration (the AST is only needed by generate_tac)
 struct ASTNode;
@@ -26,10 +28,23 @@ typedef enum {
     TAC_NEGATE              // -
 } TacUnaryOp;
 
+// A jump target, printed as "<prefix>.<id>" (e.g. and_false.0). The id is unique
+// across the whole program, so it alone identifies the label; the prefix only
+// makes the output readable and must be a string literal (it is not copied).
+typedef struct {
+    const char *prefix;
+    int id;
+} TacLabel;
+
 // Instruction types
 typedef enum {
     TAC_RETURN,             // return value
-    TAC_UNARY               // dst = op src
+    TAC_UNARY,              // dst = op src
+    TAC_COPY,               // dst = src
+    TAC_JUMP,               // jump target
+    TAC_JUMP_IF_ZERO,       // jump_if_zero condition, target
+    TAC_JUMP_IF_NOT_ZERO,   // jump_if_not_zero condition, target
+    TAC_LABEL               // name:
 } TacInstrType;
 
 // TAC instruction structure
@@ -47,6 +62,30 @@ typedef struct {
             TacVal src;
             TacVal dst;
         } unary;
+
+        // Copy instruction
+        struct {
+            TacVal src;
+            TacVal dst;
+        } copy;
+
+        // Unconditional jump
+        struct {
+            TacLabel target;
+        } jump;
+
+        // Conditional jump, used by both TAC_JUMP_IF_ZERO and
+        // TAC_JUMP_IF_NOT_ZERO. It jumps to target if the condition is zero
+        // (or nonzero, respectively); otherwise execution falls through.
+        struct {
+            TacVal condition;
+            TacLabel target;
+        } jump_if;
+
+        // Label instruction: marks the position that jumps to `name` land on
+        struct {
+            TacLabel name;
+        } label;
     };
 } TacInstr;
 
@@ -68,7 +107,8 @@ typedef struct {
 // Release the result with free_tac(). Exits on an unsupported construct.
 TacProgram* generate_tac(struct ASTNode *ast);
 
-// Print the TAC in a readable form, e.g. "tmp.1 = ~tmp.0" (for debugging).
+// Print the TAC in a readable form, e.g. "tmp.1 = ~tmp.0" or
+// "jump_if_zero tmp.0, and_false.0" (for debugging).
 void print_tac(TacProgram *program);
 
 // Free the program, its function and the instruction array. Accepts NULL.

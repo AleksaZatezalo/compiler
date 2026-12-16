@@ -142,6 +142,7 @@ If a test fails:
    - `Error: unrecognized character` - lexer
    - `Parse error: ...` - parser
    - `Error: ... in TAC generation` - TAC generator
+   - `Error: ... in code generation` - code generator (for example a TAC instruction it can't translate yet)
    - `Error: Assembly failed` / `Error: Linking failed` - the generated assembly is invalid, or `as`/`ld` are missing
 
 4. Inspect the tokens and AST:
