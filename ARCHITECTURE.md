@@ -102,7 +102,7 @@ Return Statement
     Int Literal: 3
 ```
 
-The unary `!` is not parsed yet. The later stages only partly handle `NODE_EXPRESSION_BINARY`: TAC generation lowers `&&` and `||` (see below) and stops with "unsupported binary operator" for the other binary operators, and code generation cannot translate the jump instructions that `&&` and `||` produce yet.
+The unary `!` is not parsed yet. The later stages only partly handle `NODE_EXPRESSION_BINARY`: TAC generation lowers `&&` and `||` (see below) and stops with "unsupported binary operator" for the other binary operators.
 
 ---
 
@@ -196,7 +196,34 @@ main:                       # Function label
 - `~` → `notl` (flip every bit)
 - `-` → `negl` (two's-complement negation)
 
-**Not supported yet**: TAC generation emits `TAC_COPY`, `TAC_JUMP`, `TAC_JUMP_IF_ZERO`, `TAC_JUMP_IF_NOT_ZERO` and `TAC_LABEL` for `&&` and `||`, but the code generator cannot translate them. It stops with "unsupported TAC instruction in code generation" instead of silently skipping them, which would produce a wrong program.
+**Copy, jumps and labels** (TAC emits these for `&&` and `||`):
+- `TAC_COPY` → `movl` (through `%r10d` when both sides are temporaries, like the unary case)
+- `TAC_JUMP` → `jmp .L<name>`
+- `TAC_JUMP_IF_ZERO` / `TAC_JUMP_IF_NOT_ZERO` → `cmpl $0, <condition>`, then `je` / `jne`. A constant condition is loaded into `%r10d` first, because `cmpl` cannot compare against an immediate.
+- `TAC_LABEL` → `.L<name>:`, flush left. The TAC label `and_false.0` becomes `.Land_false.0`; the `.L` prefix keeps it out of the symbol table.
+
+**Example** (`return 1 && -2;`):
+```asm
+    pushq   %rbp
+    movq    %rsp, %rbp
+    subq    $16, %rsp
+    movl    $1, %r10d           # jump_if_zero 1, and_false.0
+    cmpl    $0, %r10d
+    je      .Land_false.0
+    movl    $2, -4(%rbp)        # tmp.0 = -2
+    negl    -4(%rbp)
+    cmpl    $0, -4(%rbp)        # jump_if_zero tmp.0, and_false.0
+    je      .Land_false.0
+    movl    $1, -8(%rbp)        # tmp.1 = 1
+    jmp     .Land_end.1         # jump and_end.1
+.Land_false.0:
+    movl    $0, -8(%rbp)        # tmp.1 = 0
+.Land_end.1:
+    movl    -8(%rbp), %eax      # return tmp.1
+    movq    %rbp, %rsp
+    popq    %rbp
+    ret
+```
 
 **Example** (`return ~-2;`):
 ```asm

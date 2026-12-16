@@ -13,3 +13,23 @@ negate 251
 negate_complement 1
 unary_deep 254
 neg 1
+
+# && and || (constants only; arithmetic and comparisons come later)
+and_true 1
+and_false_left 0
+and_false_right 0
+or_true_left 1
+or_true_right 1
+or_false 0
+and_normalizes 1
+or_normalizes 1
+logical_negative 1
+logical_falsy_unary 0
+and_binds_tighter 1
+or_after_and 1
+logical_parens 0
+logical_nested 1
+and_chain 1
+and_chain_zero 0
+or_chain 1
+many_labels 1

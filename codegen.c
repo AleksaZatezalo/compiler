@@ -73,16 +73,19 @@ static void format_operand(TacVal val, char *buffer, size_t size) {
     }
 }
 
-// Generate code for "dst = op src"
-static void generate_unary(TacInstr *instr, StringBuilder *sb) {
-    TacVal src = instr->unary.src;
-    TacVal dst = instr->unary.dst;
+// Write a TAC label as an assembly label: and_false.0 becomes .Land_false.0
+// (the .L prefix keeps it out of the symbol table)
+static void format_label(TacLabel label, char *buffer, size_t size) {
+    snprintf(buffer, size, ".L%s.%d", label.prefix, label.id);
+}
+
+// Generate code for "dst = src"
+static void generate_move(TacVal src, TacVal dst, StringBuilder *sb) {
     char src_text[32];
     char dst_text[32];
     format_operand(src, src_text, sizeof(src_text));
     format_operand(dst, dst_text, sizeof(dst_text));
-    
-    // Copy the source into the destination, then apply the operator to it in place
+
     if (src.kind == TAC_VAL_TEMP && dst.kind == TAC_VAL_TEMP) {
         // movl can't take two memory operands, so go through a scratch register
         sb_append_fmt(sb, "    movl    %s, %%r10d\n", src_text);
@@ -90,6 +93,16 @@ static void generate_unary(TacInstr *instr, StringBuilder *sb) {
     } else {
         sb_append_fmt(sb, "    movl    %s, %s\n", src_text, dst_text);
     }
+}
+
+// Generate code for "dst = op src"
+static void generate_unary(TacInstr *instr, StringBuilder *sb) {
+    TacVal dst = instr->unary.dst;
+    char dst_text[32];
+    format_operand(dst, dst_text, sizeof(dst_text));
+
+    // Copy the source into the destination, then apply the operator to it in place
+    generate_move(instr->unary.src, dst, sb);
     
     switch (instr->unary.op) {
         case TAC_COMPLEMENT:
@@ -113,6 +126,39 @@ static void generate_return(TacInstr *instr, StringBuilder *sb) {
     sb_append(sb, "    ret\n");
 }
 
+// Generate code for "jump target"
+static void generate_jump(TacInstr *instr, StringBuilder *sb) {
+    char target[64];
+    format_label(instr->jump.target, target, sizeof(target));
+    sb_append_fmt(sb, "    jmp     %s\n", target);
+}
+
+// Generate code for "jump_if_zero" and "jump_if_not_zero": compare the condition
+// with 0, then take the given conditional jump (je or jne)
+static void generate_conditional_jump(TacInstr *instr, const char *jump, StringBuilder *sb) {
+    TacVal condition = instr->jump_if.condition;
+    char condition_text[32];
+    char target[64];
+    format_operand(condition, condition_text, sizeof(condition_text));
+    format_label(instr->jump_if.target, target, sizeof(target));
+
+    if (condition.kind == TAC_VAL_CONSTANT) {
+        // cmpl can't compare against an immediate, so load the constant first
+        sb_append_fmt(sb, "    movl    %s, %%r10d\n", condition_text);
+        sb_append(sb, "    cmpl    $0, %r10d\n");
+    } else {
+        sb_append_fmt(sb, "    cmpl    $0, %s\n", condition_text);
+    }
+    sb_append_fmt(sb, "    %-8s%s\n", jump, target);
+}
+
+// Generate code for the label "name:" (flush left, like the function label)
+static void generate_label(TacInstr *instr, StringBuilder *sb) {
+    char name[64];
+    format_label(instr->label.name, name, sizeof(name));
+    sb_append_fmt(sb, "%s:\n", name);
+}
+
 // Generate code for a single TAC instruction
 static void generate_instruction(TacInstr *instr, StringBuilder *sb) {
     switch (instr->type) {
@@ -123,15 +169,20 @@ static void generate_instruction(TacInstr *instr, StringBuilder *sb) {
             generate_unary(instr, sb);
             break;
         case TAC_COPY:
+            generate_move(instr->copy.src, instr->copy.dst, sb);
+            break;
         case TAC_JUMP:
+            generate_jump(instr, sb);
+            break;
         case TAC_JUMP_IF_ZERO:
+            generate_conditional_jump(instr, "je", sb);
+            break;
         case TAC_JUMP_IF_NOT_ZERO:
+            generate_conditional_jump(instr, "jne", sb);
+            break;
         case TAC_LABEL:
-            // TAC generation emits these for && and ||, but they are not
-            // translated to assembly yet. Stop here rather than silently drop
-            // them, which would compile to a wrong program.
-            fprintf(stderr, "Error: unsupported TAC instruction in code generation\n");
-            exit(1);
+            generate_label(instr, sb);
+            break;
     }
 }
 

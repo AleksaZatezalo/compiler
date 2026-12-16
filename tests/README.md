@@ -15,8 +15,26 @@ This directory contains test cases for the C compiler.
 | `negate_complement.c` | `~-2` | 1 |
 | `unary_deep.c` | `-~-~~-~2` | 254 |
 | `neg.c` | `~(-2)` | 1 |
+| `and_true.c` | `1 && 2` | 1 |
+| `and_false_left.c` | `0 && 5` | 0 |
+| `and_false_right.c` | `5 && 0` | 0 |
+| `or_true_left.c` | `3 \|\| 0` | 1 |
+| `or_true_right.c` | `0 \|\| 7` | 1 |
+| `or_false.c` | `0 \|\| 0` | 0 |
+| `and_normalizes.c` | `5 && 7` | 1 |
+| `or_normalizes.c` | `9 \|\| 0` | 1 |
+| `logical_negative.c` | `-1 && -2` | 1 |
+| `logical_falsy_unary.c` | `~(-1) \|\| 0` | 0 |
+| `and_binds_tighter.c` | `1 \|\| 0 && 0` | 1 |
+| `or_after_and.c` | `0 && 1 \|\| 1` | 1 |
+| `logical_parens.c` | `(1 \|\| 0) && 0` | 0 |
+| `logical_nested.c` | `(1 && (0 \|\| (1 && (0 \|\| 3))))` | 1 |
+| `and_chain.c` | `1 && 2 && 3 && 4 && 5` | 1 |
+| `and_chain_zero.c` | `1 && 2 && 0 && 4` | 0 |
+| `or_chain.c` | `0 \|\| 0 \|\| 0 \|\| 9` | 1 |
+| `many_labels.c` | `(1 && 2) && (0 \|\| 3) && (4 && (0 \|\| 5)) && ((6 && 7) \|\| 0)` | 1 |
 
-`unary_deep.c` exercises seven temporaries. `neg.c` exercises a parenthesized expression.
+`unary_deep.c` exercises seven temporaries. `neg.c` exercises a parenthesized expression. `and_normalizes.c` and `or_normalizes.c` check that `&&` and `||` give exactly 1, not the operand's value. `and_binds_tighter.c` and `or_after_and.c` check that `&&` binds tighter than `||`. `many_labels.c` puts sixteen labels in one function, so it would fail to assemble if two labels ever got the same name.
 
 ## Running Tests
 

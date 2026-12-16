@@ -8,8 +8,7 @@
 // %rbp; see codegen.c for the exact layout.
 
 // Generate assembly for the whole program and return it as a heap-allocated,
-// NUL-terminated string. The caller must free() it. Exits on invalid input, and
-// on the copy, jump and label instructions, which are not supported yet.
+// NUL-terminated string. The caller must free() it. Exits on invalid input.
 char* generate_code(TacProgram *tac);
 
 // Write assembly code to a file. Exits if the file cannot be opened.
