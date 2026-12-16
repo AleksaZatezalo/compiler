@@ -71,18 +71,32 @@ int main(void) {
 }
 ```
 
-where `<expression>` is an integer literal, optionally preceded by any number of the unary operators `~` (bitwise complement) and `-` (negation), and optionally wrapped in parentheses:
+where `<expression>` is built from integer literals with these operators, from the highest precedence to the lowest (use parentheses to group):
+
+| Operators | Meaning |
+|-----------|---------|
+| `~` `-` `!` (unary) | bitwise complement, negation, logical not |
+| `*` `/` `%` | multiply, divide, remainder |
+| `+` `-` | add, subtract |
+| `<` `<=` `>` `>=` | comparisons (give 0 or 1) |
+| `==` `!=` | equal, not equal (give 0 or 1) |
+| `&&` | logical and (skips the right side if the left is 0) |
+| `\|\|` | logical or (skips the right side if the left is nonzero) |
+
+Binary operators group from the left, so `10 - 3 - 2` is `(10 - 3) - 2`. Division and remainder follow C: they round toward zero (`-7 / 2` is `-3`), and the remainder takes the sign of the left side (`-7 % 3` is `-1`).
 
 ```c
 return 42;
-return ~2;       // exit code 253
-return -~-2;     // exit code 255
-return ~(-2);    // exit code 1
-return -(-2);    // exit code 2
-return ((7));    // exit code 7
+return ~2;                // exit code 253
+return -~-2;              // exit code 255
+return ~(-2);             // exit code 1
+return (2 + 3) * 4;       // exit code 20
+return 100 / 7 % 5;       // exit code 4
+return 1 + 2 < 4 && !0;   // exit code 1
+return 0 && (1 / 0);      // exit code 0: the division never runs
 ```
 
-Not supported yet: `--` (rejected, since it is the decrement operator), binary operators, variables, other functions, and anything else.
+Not supported yet: `--` (rejected, since it is the decrement operator), bitwise operators other than `~`, variables, other functions, and anything else.
 
 ---
 

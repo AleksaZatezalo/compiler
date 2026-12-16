@@ -102,25 +102,28 @@ Expected output:
 Running Parser Tests
 ======================================
 
-Testing complement ... PASS
-Testing complement_nested ... PASS
-Testing negate ... PASS
-Testing negate_complement ... PASS
-Testing neg ... PASS
-Testing return_0 ... PASS
-Testing return_100 ... PASS
-Testing return_42 ... PASS
+Testing add ... PASS
+Testing and_binds_tighter ... PASS
+Testing and_chain ... PASS
+Testing and_chain_zero ... PASS
+Testing and_evaluates_right ... PASS
+...
+Testing sub_left_assoc ... PASS
+Testing sub_negative_result ... PASS
 Testing unary_deep ... PASS
+Testing unary_with_binary ... PASS
 
 ======================================
 Test Results
 ======================================
-Total:  9
-Passed: 9
+Total:  88
+Passed: 88
 Failed: 0
 
 All tests passed!
 ```
+
+Each test is compiled, run, and its exit code compared with the one listed in `tests/expected_exit_codes.txt`. (The middle of the list is left out above, and the total grows as tests are added.)
 
 ---
 
@@ -141,6 +144,17 @@ echo 'int main(void) { return 255; }' > max.c
 echo 'int main(void) { return ~-2; }' > unary.c
 ./compiler unary.c unary && ./unary; echo $?
 # Output: 1
+
+# Arithmetic, comparisons and parentheses
+echo 'int main(void) { return (2 + 3) * 4 - 100 / 7 % 5; }' > math.c
+./compiler math.c math && ./math; echo $?
+# Output: 16
+
+# && and || skip their right side when the left one decides the result,
+# so this does not crash even though it divides by zero
+echo 'int main(void) { return 0 && (1 / 0); }' > skip.c
+./compiler skip.c skip && ./skip; echo $?
+# Output: 0
 ```
 
 ---
@@ -210,8 +224,8 @@ compiler/           # Your current directory
    ```
 
 3. **Follow the book:**
-   This implements Chapters 1 and 2 of "Writing a C Compiler".
-   Next up: binary operators (Chapter 3).
+   This implements Chapters 1 to 4 of "Writing a C Compiler".
+   Next up: local variables (Chapter 5), then control flow.
 
 ---
 

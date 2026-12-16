@@ -104,7 +104,7 @@ compiler/
 
 ## Current Status
 
-### ✅ Completed (Chapters 1 and 2)
+### ✅ Completed (Chapters 1 to 4)
 - **Lexical Analysis** - Tokenizes C source code into tokens
 - **Syntax Analysis** - Parses tokens into Abstract Syntax Tree (AST)
 - **TAC Generation** - Lowers the AST into Three Address Code
@@ -116,13 +116,15 @@ compiler/
 - `int main(void) { ... }` function definition
 - `return <expression>;` statements
 - Integer literals
-- Unary operators `~` (bitwise complement) and `-` (negation), which can be nested, e.g. `~-2`
-- Parenthesized expressions, e.g. `~(-2)`
+- Unary operators `~` (bitwise complement), `-` (negation) and `!` (logical not), which can be nested, e.g. `~-2` or `!!7`
+- Binary operators `+ - * / %`, with the usual precedence and left associativity
+- Comparisons `< <= > >= == !=` (each gives 0 or 1)
+- Logical `&&` and `||`, which skip their right operand when the left one already decides the result (so `0 && (1 / 0)` is safe)
+- Parenthesized expressions, e.g. `(1 + 2) * 3`
 
 ### 📋 Next Steps (Following the Book)
-- Chapter 3: Binary operators
-- Chapter 4: Logical operators and control flow
 - Chapter 5: Local variables
+- Control flow: `if` statements and loops
 - And more...
 
 ## Requirements

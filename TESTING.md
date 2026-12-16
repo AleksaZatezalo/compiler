@@ -48,25 +48,28 @@ echo $?  # Should print 42
 Running Parser Tests
 ======================================
 
-Testing complement ... PASS
-Testing complement_nested ... PASS
-Testing negate ... PASS
-Testing negate_complement ... PASS
-Testing neg ... PASS
-Testing return_0 ... PASS
-Testing return_100 ... PASS
-Testing return_42 ... PASS
+Testing add ... PASS
+Testing and_binds_tighter ... PASS
+Testing and_chain ... PASS
+Testing and_chain_zero ... PASS
+Testing and_evaluates_right ... PASS
+...
+Testing sub_left_assoc ... PASS
+Testing sub_negative_result ... PASS
 Testing unary_deep ... PASS
+Testing unary_with_binary ... PASS
 
 ======================================
 Test Results
 ======================================
-Total:  9
-Passed: 9
+Total:  88
+Passed: 88
 Failed: 0
 
 All tests passed!
 ```
+
+(The middle of the list is left out here, and the total grows as tests are added.)
 
 **Important:** a test passes if the compiler succeeds and produces an executable and, when `tests/expected_exit_codes.txt` lists the test, the executable exits with that code. A wrong exit code shows up as `FAIL (exit code 4, expected 3)`. A test with no entry in that file only has to compile.
 
@@ -119,7 +122,7 @@ int main(void) {
 }
 ```
 
-Where `<expression>` is an integer literal, optionally preceded by any number of `~` and `-` operators (e.g. `~-2`), and optionally wrapped in parentheses (e.g. `~(-2)`).
+Where `<expression>` is built from integer literals, the unary operators `~ - !`, the binary operators `+ - * / % < <= > >= == != && ||`, and parentheses (e.g. `(1 + 2) * 3`). See `USAGE.md` for the precedence table.
 
 Add the expected exit code to `tests/expected_exit_codes.txt` (see `tests/README.md`) so the script checks it.
 
@@ -165,12 +168,14 @@ echo $?  # Check exit code
 Current tests cover:
 - ✅ Simple return statements
 - ✅ Different integer values (0, 2, 42, 100)
-- ✅ Unary `~` and `-`, including nesting (`~~5`, `~-2`, `-~-~~-~2`)
+- ✅ Unary `~`, `-` and `!`, including nesting (`~~5`, `~-2`, `-~-~~-~2`, `!!7`)
 - ✅ Parenthesized expressions (`neg.c`)
+- ✅ Arithmetic `+ - * / %`: precedence, associativity, signed division and remainder
+- ✅ The six comparisons, each at its boundaries, signed
+- ✅ `&&` and `||`: truth tables, precedence, short-circuiting (a division by zero on the skipped side)
 - ✅ Exit codes are checked automatically (`tests/expected_exit_codes.txt`)
 
 Future tests will cover:
-- ⏳ Arithmetic expressions
 - ⏳ Variables
 - ⏳ Multiple statements
 - ⏳ Function calls
