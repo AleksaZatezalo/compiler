@@ -25,7 +25,8 @@ typedef struct {
 // Unary operators
 typedef enum {
     TAC_COMPLEMENT,         // ~
-    TAC_NEGATE              // -
+    TAC_NEGATE,             // -
+    TAC_NOT                 // ! (gives 0 or 1)
 } TacUnaryOp;
 
 // Binary operators. The comparisons give 0 or 1. && and || are not here: they are

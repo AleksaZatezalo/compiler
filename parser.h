@@ -13,7 +13,7 @@
 //   <statement>  ::= "return" <exp> ";"
 //   <exp>        ::= <factor> | <exp> <binop> <exp>
 //   <factor>     ::= <int> | <unop> <factor> | "(" <exp> ")"
-//   <unop>       ::= "~" | "-"
+//   <unop>       ::= "~" | "-" | "!"
 //   <binop>      ::= "*" | "/" | "%" | "+" | "-" | "<" | "<=" | ">" | ">="
 //                  | "==" | "!=" | "&&" | "||"
 //
@@ -48,7 +48,8 @@ typedef enum {
 // Unary operators
 typedef enum {
     UNARY_COMPLEMENT,   // ~
-    UNARY_NEGATE        // -
+    UNARY_NEGATE,       // -
+    UNARY_NOT           // !
 } UnaryOperator;
 
 // Binary operators

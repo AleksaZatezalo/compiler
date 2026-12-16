@@ -79,10 +79,25 @@ This directory contains test cases for the C compiler.
 | `false_compare_equals_zero.c` | `(1 > 2) == 0` | 1 |
 | `false_compares_in_or.c` | `(2 < 1) \|\| (3 < 2)` | 0 |
 | `compare_feeds_division.c` | `100 / ((1 < 2) + 1)` | 50 |
+| `not_zero.c` | `!0` | 1 |
+| `not_nonzero.c` | `!5` | 0 |
+| `not_negative.c` | `!-3` | 0 |
+| `not_not.c` | `!!7` | 1 |
+| `not_triple.c` | `!!!7` | 0 |
+| `not_parens.c` | `!(1 + 2)` | 0 |
+| `not_table.c` | `!0 + !1 * 2 + !5 * 4 + !!3 * 8` | 9 |
+| `not_binds_tighter.c` | `(!2 == 3) + !(2 == 3) * 2` | 2 |
+| `not_of_complement.c` | `!~-1` | 1 |
+| `complement_of_not.c` | `~!0` | 254 |
+| `not_short_circuit.c` | `!(0 && (1 / 0))` | 1 |
+| `not_in_logic.c` | `(!0 && !0) + (!1 \|\| !0) * 2 + (!1 && !0) * 4` | 3 |
+| `not_feeds_division.c` | `100 / (!0 + 1)` | 50 |
+| `not_false_in_or.c` | `!1 \|\| !2` | 0 |
+| `not_equals_zero.c` | `!1 == 0` | 1 |
 
 `unary_deep.c` exercises seven temporaries. `neg.c` exercises a parenthesized expression. `and_normalizes.c` and `or_normalizes.c` check that `&&` and `||` give exactly 1, not the operand's value. `and_binds_tighter.c` and `or_after_and.c` check that `&&` binds tighter than `||`. `many_labels.c` puts sixteen labels in one function, so it would fail to assemble if two labels ever got the same name.
 
-`div_truncates_toward_zero.c`, `div_negative_divisor.c` and the `rem_negative_*.c` tests check C's rules for signed division: the quotient rounds toward zero and the remainder takes the sign of the dividend. Each `*_boundaries.c` test runs one comparison with the left side smaller than, equal to and greater than the right side, weighted 1, 2 and 4, so every operator has its own expected code. The `short_circuit_*.c` tests put a division by zero on the right of `&&` or `||`: the program only survives if that side is never run. `false_compare_equals_zero.c`, `false_compares_in_or.c` and `compare_feeds_division.c` use a false comparison where all 32 bits matter, so they catch generated code that leaves junk in the upper bits of a comparison result; they only fail reliably with `POISON_STACK=1` (see below).
+`div_truncates_toward_zero.c`, `div_negative_divisor.c` and the `rem_negative_*.c` tests check C's rules for signed division: the quotient rounds toward zero and the remainder takes the sign of the dividend. Each `*_boundaries.c` test runs one comparison with the left side smaller than, equal to and greater than the right side, weighted 1, 2 and 4, so every operator has its own expected code. The `short_circuit_*.c` tests put a division by zero on the right of `&&` or `||`: the program only survives if that side is never run. `false_compare_equals_zero.c`, `false_compares_in_or.c` and `compare_feeds_division.c` use a false comparison where all 32 bits matter, so they catch generated code that leaves junk in the upper bits of a comparison result; they only fail reliably with `POISON_STACK=1` (see below). The same goes for `not_feeds_division.c`, `not_false_in_or.c` and `not_equals_zero.c`, which use a false `!` result. `not_binds_tighter.c` checks that `!` binds tighter than `==`, so `!2 == 3` means `(!2) == 3`.
 
 ## Running Tests
 
@@ -128,6 +143,6 @@ int main(void) {
 }
 ```
 
-where `<expression>` is an integer literal preceded by any number of `~` and `-` operators, optionally wrapped in parentheses.
+where `<expression>` is built from integer literals, the unary operators `~ - !`, the binary operators `+ - * / % < <= > >= == != && ||`, and parentheses.
 
 More complex features will be added as the compiler develops.

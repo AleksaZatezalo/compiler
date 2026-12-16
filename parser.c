@@ -95,9 +95,15 @@ ASTNode* parse_factor() {
         return node;
     }
     
-    if (token->type == TOKEN_TILDE || token->type == TOKEN_MINUS) {
+    if (token->type == TOKEN_TILDE || token->type == TOKEN_MINUS || token->type == TOKEN_NOT) {
         ASTNode *node = create_node(NODE_EXPRESSION_UNARY);
-        node->unary_expr.op = (token->type == TOKEN_TILDE) ? UNARY_COMPLEMENT : UNARY_NEGATE;
+        if (token->type == TOKEN_TILDE) {
+            node->unary_expr.op = UNARY_COMPLEMENT;
+        } else if (token->type == TOKEN_MINUS) {
+            node->unary_expr.op = UNARY_NEGATE;
+        } else {
+            node->unary_expr.op = UNARY_NOT;
+        }
         node->unary_expr.operand = parse_factor();
         return node;
     }
@@ -280,6 +286,9 @@ void print_ast(ASTNode *node, int indent) {
                     break;
                 case UNARY_NEGATE:
                     printf("Unary Operator: Negate (-)\n");
+                    break;
+                case UNARY_NOT:
+                    printf("Unary Operator: Not (!)\n");
                     break;
             }
             print_ast(node->unary_expr.operand, indent + 1);

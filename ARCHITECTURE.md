@@ -49,7 +49,7 @@ Output: [TOKEN_INT] [TOKEN_MAIN] [TOKEN_LPAREN] [TOKEN_VOID] ...
 - `ASTNode* parse_function()` - Parses function definition
 - `ASTNode* parse_statement()` - Parses statements (return)
 - `ASTNode* parse_expression(int min_precedence)` - Parses an expression, including binary operators, using precedence climbing (see **Operator Precedence** below). `parse_statement` passes `0`, which accepts every operator
-- `ASTNode* parse_factor()` - Parses an integer literal, a unary `~` / `-` applied to another factor (so they nest), or a parenthesized expression
+- `ASTNode* parse_factor()` - Parses an integer literal, a unary `~` / `-` / `!` applied to another factor (so they nest), or a parenthesized expression
 - `void free_ast(ASTNode *)` - Memory cleanup
 - `void print_ast(ASTNode *, int)` - Debug output
 
@@ -58,7 +58,7 @@ Output: [TOKEN_INT] [TOKEN_MAIN] [TOKEN_LPAREN] [TOKEN_VOID] ...
 - `NODE_FUNCTION` - Function definition with name and body
 - `NODE_STATEMENT_RETURN` - Return statement with expression
 - `NODE_EXPRESSION_INT` - Integer literal value
-- `NODE_EXPRESSION_UNARY` - Unary operator (`UNARY_COMPLEMENT` for `~`, `UNARY_NEGATE` for `-`) applied to an operand expression
+- `NODE_EXPRESSION_UNARY` - Unary operator (`UNARY_COMPLEMENT` for `~`, `UNARY_NEGATE` for `-`, `UNARY_NOT` for `!`) applied to an operand expression
 - `NODE_EXPRESSION_BINARY` - Binary operator (a `BinaryOperator` such as `BINARY_ADD`) applied to a `left` and a `right` operand expression
 
 **Example**:
@@ -102,7 +102,7 @@ Return Statement
     Int Literal: 3
 ```
 
-The unary `!` is not parsed yet. Every binary operator is lowered by the TAC generator and translated by the code generator.
+Everything the parser accepts is lowered by the TAC generator and translated by the code generator.
 
 ---
 
@@ -121,7 +121,7 @@ The unary `!` is not parsed yet. Every binary operator is lowered by the TAC gen
 
 **TAC Instructions** (`TacInstr`):
 - `TAC_RETURN` - `return value`
-- `TAC_UNARY` - `dst = op src`, where `op` is `TAC_COMPLEMENT` (`~`) or `TAC_NEGATE` (`-`)
+- `TAC_UNARY` - `dst = op src`, where `op` is `TAC_COMPLEMENT` (`~`), `TAC_NEGATE` (`-`) or `TAC_NOT` (`!`, which gives `1` if `src` is `0` and `0` otherwise)
 - `TAC_BINARY` - `dst = src1 op src2`, where `op` is `TAC_ADD`, `TAC_SUBTRACT`, `TAC_MULTIPLY`, `TAC_DIVIDE`, `TAC_REMAINDER`, or a comparison (`TAC_EQUAL`, `TAC_NOT_EQUAL`, `TAC_LESS_THAN`, `TAC_LESS_OR_EQUAL`, `TAC_GREATER_THAN`, `TAC_GREATER_OR_EQUAL`) that gives `0` or `1`
 - `TAC_COPY` - `dst = src`
 - `TAC_JUMP` - `jump target`: continue at a label
@@ -205,9 +205,11 @@ main:                       # Function label
 
 **Temporaries**: each temporary lives in its own 4-byte stack slot below the saved `%rbp` (`tmp.0` → `-4(%rbp)`, `tmp.1` → `-8(%rbp)`, ...). The frame size is `4 * temp_count` rounded up to a multiple of 16. The epilogue restores `%rsp` from `%rbp` before `popq %rbp`, because `%rsp` has moved.
 
-**Unary Operators**: `dst = op src` copies `src` into `dst`'s slot (through `%r10d` when `src` is also a temporary, because `movl` cannot take two memory operands), then applies one instruction to the slot in place:
+**Unary Operators**: `~` and `-` copy `src` into `dst`'s slot (through `%r10d` when `src` is also a temporary, because `movl` cannot take two memory operands), then apply one instruction to the slot in place:
 - `~` → `notl` (flip every bit)
 - `-` → `negl` (two's-complement negation)
+
+`!` compares instead: `cmpl $0, src` (a constant is loaded into `%r10d` first), then `movl $0, dst` and `sete dst`, so `dst` is `1` when `src` was `0` and `0` otherwise. As with the comparisons, clearing `dst` first is what makes the whole slot exactly `0` or `1`.
 
 **Copy, jumps and labels** (TAC emits these for `&&` and `||`):
 - `TAC_COPY` → `movl` (through `%r10d` when both sides are temporaries, like the unary case)
@@ -445,15 +447,12 @@ Each component is responsible for cleaning up its allocations:
 ## Testing
 
 ### Test Suite (`tests/`)
-- `return_0.c` - Returns 0
-- `return_42.c` - Returns 42
-- `return_100.c` - Returns 100
-- `complement.c` - Returns `~2` (exit code 253)
-- `complement_nested.c` - Returns `~~5` (exit code 5)
-- `negate.c` - Returns `-5` (exit code 251)
-- `negate_complement.c` - Returns `~-2` (exit code 1)
-- `unary_deep.c` - Returns `-~-~~-~2` (exit code 254; seven temporaries)
-- `neg.c` - Returns `~(-2)` (exit code 1; a parenthesized expression)
+Each test is a small program, `int main(void) { return <expression>; }`. Its expected exit code is in `tests/expected_exit_codes.txt`, and `tests/README.md` lists every program with its code. They are grouped by what they exercise:
+- `return_*.c`, `complement*.c`, `negate*.c`, `unary_deep.c`, `neg.c` - literals, the unary `~` and `-`, nesting, and a parenthesized expression
+- `add.c` to `deep_expression.c` - `+ - * / %`: precedence, associativity, signed division and remainder, twenty temporaries
+- `*_boundaries.c`, `compare_*.c`, `*_precedence.c` - the six comparisons (each at less / equal / greater), signed comparison, precedence
+- `and_*.c`, `or_*.c`, `logical_*.c`, `many_labels.c`, `short_circuit_*.c` - `&&` and `||`: truth tables, precedence, chains, label uniqueness, and short-circuiting past a division by zero
+- `not_*.c`, `complement_of_not.c` - the unary `!`
 
 ### Test Script (`run_tests.sh`)
 Automatically:
@@ -461,6 +460,8 @@ Automatically:
 2. Verifies an executable is created, then runs it and compares its exit code with `tests/expected_exit_codes.txt` (a test with no entry only has to compile)
 3. Reports pass/fail
 4. Cleans up artifacts
+
+With `POISON_STACK=1` it also fills the stack with junk before each program starts (`tests/support/poison_stack.c`), so generated code that reads a stack slot it never wrote fails instead of getting lucky with zeros.
 
 ### Manual Verification
 ```bash
@@ -475,13 +476,12 @@ echo $?  # Should output 42
 
 Following the "Writing a C Compiler" book chapters:
 
-1. **Unary operators** (`-`, `~`, `!`)
-2. **Binary operators** (`+`, `-`, `*`, `/`, `%`)
-3. **Logical operators** (`&&`, `||`)
-4. **Control flow** (`if`, `while`, `for`)
-5. **Local variables** and scope
-6. **Function calls** and parameters
-7. **Pointers** and arrays
-8. **Preprocessor** directives
+1. **Control flow** (`if`, `while`, `for`)
+2. **Local variables** and scope
+3. **Function calls** and parameters
+4. **Pointers** and arrays
+5. **Preprocessor** directives
+
+(Unary, binary, logical and relational operators are done.)
 
 Each addition will require updates to all stages: lexer, parser, TAC generator, and code generator.

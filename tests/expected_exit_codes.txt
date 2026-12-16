@@ -87,3 +87,20 @@ compare_many 60
 false_compare_equals_zero 1
 false_compares_in_or 0
 compare_feeds_division 50
+
+# Unary !  (gives exactly 1 for 0, and 0 for anything else)
+not_zero 1
+not_nonzero 0
+not_negative 0
+not_not 1
+not_triple 0
+not_parens 0
+not_table 9
+not_binds_tighter 2
+not_of_complement 1
+complement_of_not 254
+not_short_circuit 1
+not_in_logic 3
+not_feeds_division 50
+not_false_in_or 0
+not_equals_zero 1

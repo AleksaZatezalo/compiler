@@ -129,6 +129,8 @@ static TacUnaryOp convert_unary_op(UnaryOperator op) {
             return TAC_COMPLEMENT;
         case UNARY_NEGATE:
             return TAC_NEGATE;
+        case UNARY_NOT:
+            return TAC_NOT;
     }
 
     fprintf(stderr, "Error: unknown unary operator\n");
@@ -339,6 +341,8 @@ static const char* unary_op_symbol(TacUnaryOp op) {
             return "~";
         case TAC_NEGATE:
             return "-";
+        case TAC_NOT:
+            return "!";
     }
 
     return "?";

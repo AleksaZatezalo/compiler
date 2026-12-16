@@ -95,21 +95,52 @@ static void generate_move(TacVal src, TacVal dst, StringBuilder *sb) {
     }
 }
 
+// Compare a value with 0, setting the flags for je / jne / sete. cmpl can't
+// compare an immediate with an immediate, so a constant is loaded into %r10d first.
+static void generate_compare_with_zero(TacVal value, StringBuilder *sb) {
+    char text[32];
+    format_operand(value, text, sizeof(text));
+
+    if (value.kind == TAC_VAL_CONSTANT) {
+        sb_append_fmt(sb, "    movl    %s, %%r10d\n", text);
+        sb_append(sb, "    cmpl    $0, %r10d\n");
+    } else {
+        sb_append_fmt(sb, "    cmpl    $0, %s\n", text);
+    }
+}
+
+// Generate code for "dst = !src": dst becomes 1 if src is 0, and 0 otherwise. As
+// with the comparisons, dst is cleared after the compare (movl does not change
+// the flags), so that sete, which writes only one byte, leaves the whole slot 0 or 1.
+static void generate_not(TacInstr *instr, StringBuilder *sb) {
+    char dst_text[32];
+    format_operand(instr->unary.dst, dst_text, sizeof(dst_text));
+
+    generate_compare_with_zero(instr->unary.src, sb);
+    sb_append_fmt(sb, "    movl    $0, %s\n", dst_text);
+    sb_append_fmt(sb, "    sete    %s\n", dst_text);
+}
+
 // Generate code for "dst = op src"
 static void generate_unary(TacInstr *instr, StringBuilder *sb) {
+    TacVal src = instr->unary.src;
     TacVal dst = instr->unary.dst;
     char dst_text[32];
     format_operand(dst, dst_text, sizeof(dst_text));
 
-    // Copy the source into the destination, then apply the operator to it in place
-    generate_move(instr->unary.src, dst, sb);
-    
     switch (instr->unary.op) {
         case TAC_COMPLEMENT:
+            // Copy the source into the destination, then flip its bits in place
+            generate_move(src, dst, sb);
             sb_append_fmt(sb, "    notl    %s\n", dst_text);
             break;
         case TAC_NEGATE:
+            // Copy the source into the destination, then negate it in place
+            generate_move(src, dst, sb);
             sb_append_fmt(sb, "    negl    %s\n", dst_text);
+            break;
+        case TAC_NOT:
+            generate_not(instr, sb);
             break;
     }
 }
@@ -228,19 +259,10 @@ static void generate_jump(TacInstr *instr, StringBuilder *sb) {
 // Generate code for "jump_if_zero" and "jump_if_not_zero": compare the condition
 // with 0, then take the given conditional jump (je or jne)
 static void generate_conditional_jump(TacInstr *instr, const char *jump, StringBuilder *sb) {
-    TacVal condition = instr->jump_if.condition;
-    char condition_text[32];
     char target[64];
-    format_operand(condition, condition_text, sizeof(condition_text));
     format_label(instr->jump_if.target, target, sizeof(target));
 
-    if (condition.kind == TAC_VAL_CONSTANT) {
-        // cmpl can't compare against an immediate, so load the constant first
-        sb_append_fmt(sb, "    movl    %s, %%r10d\n", condition_text);
-        sb_append(sb, "    cmpl    $0, %r10d\n");
-    } else {
-        sb_append_fmt(sb, "    cmpl    $0, %s\n", condition_text);
-    }
+    generate_compare_with_zero(instr->jump_if.condition, sb);
     sb_append_fmt(sb, "    %-8s%s\n", jump, target);
 }
 
