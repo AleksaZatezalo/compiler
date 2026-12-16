@@ -18,11 +18,20 @@ typedef enum {
     TOKEN_LBRACE,
     TOKEN_RBRACE,
     TOKEN_SEMICOLON,
-    TOKEN_TILDE,        // ~
-    TOKEN_MINUS,        // -
-    TOKEN_DECREMENT,    // -- (lexed so "--2" is rejected rather than read as -(-2))
-    TOKEN_NUMBER,       // integer literal, e.g. 42
-    TOKEN_EOF           // end of input; always the last token
+    TOKEN_TILDE,            // ~
+    TOKEN_MINUS,            // -
+    TOKEN_DECREMENT,        // -- (lexed so "--2" is rejected rather than read as -(-2))
+    TOKEN_NOT,              // !
+    TOKEN_LOGICAL_AND,      // &&
+    TOKEN_LOGICAL_OR,       // ||
+    TOKEN_EQUAL,            // ==
+    TOKEN_NOT_EQUAL,        // !=
+    TOKEN_LESS_THAN,        // <
+    TOKEN_GREATER_THAN,     // >
+    TOKEN_LESS_OR_EQUAL,    // <=
+    TOKEN_GREATER_OR_EQUAL, // >=
+    TOKEN_NUMBER,           // integer literal, e.g. 42
+    TOKEN_EOF               // end of input; always the last token
 } TokenType;
 
 // A single token. `value` is a heap-allocated copy of the token's text

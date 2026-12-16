@@ -76,6 +76,65 @@ Token* lex(char **input) {
         (*input)++;
         return token;
     }
+
+    // Logical and relational operators. The longest match wins ("!=" is one
+    // token, not '!' then '='). '&', '|' and '=' only count in pairs; a lone
+    // one (bitwise and/or, assignment) is not supported yet and falls through
+    // to the unrecognized-character error below.
+    if (**input == '!') {
+        if ((*input)[1] == '=') {
+            token->type = TOKEN_NOT_EQUAL;
+            token->value = strdup("!=");
+            (*input) += 2;
+            return token;
+        }
+        token->type = TOKEN_NOT;
+        token->value = strdup("!");
+        (*input)++;
+        return token;
+    }
+    if (**input == '&' && (*input)[1] == '&') {
+        token->type = TOKEN_LOGICAL_AND;
+        token->value = strdup("&&");
+        (*input) += 2;
+        return token;
+    }
+    if (**input == '|' && (*input)[1] == '|') {
+        token->type = TOKEN_LOGICAL_OR;
+        token->value = strdup("||");
+        (*input) += 2;
+        return token;
+    }
+    if (**input == '=' && (*input)[1] == '=') {
+        token->type = TOKEN_EQUAL;
+        token->value = strdup("==");
+        (*input) += 2;
+        return token;
+    }
+    if (**input == '<') {
+        if ((*input)[1] == '=') {
+            token->type = TOKEN_LESS_OR_EQUAL;
+            token->value = strdup("<=");
+            (*input) += 2;
+            return token;
+        }
+        token->type = TOKEN_LESS_THAN;
+        token->value = strdup("<");
+        (*input)++;
+        return token;
+    }
+    if (**input == '>') {
+        if ((*input)[1] == '=') {
+            token->type = TOKEN_GREATER_OR_EQUAL;
+            token->value = strdup(">=");
+            (*input) += 2;
+            return token;
+        }
+        token->type = TOKEN_GREATER_THAN;
+        token->value = strdup(">");
+        (*input)++;
+        return token;
+    }
     
     // Numbers: a run of decimal digits
     // NOTE: literals longer than 255 digits overflow `buffer`.
