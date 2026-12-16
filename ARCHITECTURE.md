@@ -48,7 +48,8 @@ Output: [TOKEN_INT] [TOKEN_MAIN] [TOKEN_LPAREN] [TOKEN_VOID] ...
 - `ASTNode* parse_program(Token **tokens)` - Entry point, parses entire program
 - `ASTNode* parse_function()` - Parses function definition
 - `ASTNode* parse_statement()` - Parses statements (return)
-- `ASTNode* parse_expression()` - Parses expressions (integer literals, and unary `~` / `-` applied to another expression, so they nest)
+- `ASTNode* parse_expression(int min_precedence)` - Parses an expression, including binary operators, using precedence climbing (see **Operator Precedence** below). `parse_statement` passes `0`, which accepts every operator
+- `ASTNode* parse_factor()` - Parses an integer literal, or a unary `~` / `-` applied to another factor, so they nest
 - `void free_ast(ASTNode *)` - Memory cleanup
 - `void print_ast(ASTNode *, int)` - Debug output
 
@@ -58,6 +59,7 @@ Output: [TOKEN_INT] [TOKEN_MAIN] [TOKEN_LPAREN] [TOKEN_VOID] ...
 - `NODE_STATEMENT_RETURN` - Return statement with expression
 - `NODE_EXPRESSION_INT` - Integer literal value
 - `NODE_EXPRESSION_UNARY` - Unary operator (`UNARY_COMPLEMENT` for `~`, `UNARY_NEGATE` for `-`) applied to an operand expression
+- `NODE_EXPRESSION_BINARY` - Binary operator (a `BinaryOperator` such as `BINARY_ADD`) applied to a `left` and a `right` operand expression
 
 **Example**:
 ```
@@ -68,6 +70,29 @@ Output AST:
       Return Statement
         Int Literal: 2
 ```
+
+**Operator Precedence**: a higher number binds tighter, and every binary operator is left-associative.
+
+- 50: `*` `/` `%`
+- 45: `+` `-`
+- 35: `<` `<=` `>` `>=`
+- 30: `==` `!=`
+- 10: `&&`
+- 5: `||`
+
+The table is the `binary_ops` array in `parser.c`. `parse_expression(min_precedence)` parses one factor, then keeps absorbing binary operators whose precedence is at least `min_precedence`. Each operator's right operand is parsed with a minimum one higher than the operator's own, so an operator of equal precedence is left for the loop (`1 - 2 - 3` is `(1 - 2) - 3`) while a tighter one is absorbed into the operand (`1 + 2 * 3` is `1 + (2 * 3)`). Unary operators are part of a factor, so they bind tighter than every binary operator (`-2 * 3` is `(-2) * 3`).
+
+**Example** (`return 1 + 2 * 3;`):
+```
+Return Statement
+  Binary Operator: Add (+)
+    Int Literal: 1
+    Binary Operator: Multiply (*)
+      Int Literal: 2
+      Int Literal: 3
+```
+
+Parenthesized expressions and the unary `!` are not parsed yet. The later stages do not handle `NODE_EXPRESSION_BINARY` either: a program that uses a binary operator parses, then stops in TAC generation with "unsupported expression".
 
 ---
 

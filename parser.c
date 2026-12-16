@@ -41,10 +41,46 @@ ASTNode* create_node(NodeType type) {
     return node;
 }
 
-// Parse expression: an integer literal, or a unary operator applied to an expression
-//   <exp> ::= <int> | <unop> <exp>
-// The recursion is what lets unary operators nest, e.g. ~-2 is ~(-(2)).
-ASTNode* parse_expression() {
+// Binary operators: the token that spells each one, the AST operator it becomes,
+// and its precedence (a higher number binds tighter)
+typedef struct {
+    TokenType token;
+    BinaryOperator op;
+    int precedence;
+} BinaryOpInfo;
+
+static const BinaryOpInfo binary_ops[] = {
+    { TOKEN_MULTIPLY,         BINARY_MULTIPLY,         50 },
+    { TOKEN_DIVIDE,           BINARY_DIVIDE,           50 },
+    { TOKEN_REMAINDER,        BINARY_REMAINDER,        50 },
+    { TOKEN_PLUS,             BINARY_ADD,              45 },
+    { TOKEN_MINUS,            BINARY_SUBTRACT,         45 },
+    { TOKEN_LESS_THAN,        BINARY_LESS_THAN,        35 },
+    { TOKEN_LESS_OR_EQUAL,    BINARY_LESS_OR_EQUAL,    35 },
+    { TOKEN_GREATER_THAN,     BINARY_GREATER_THAN,     35 },
+    { TOKEN_GREATER_OR_EQUAL, BINARY_GREATER_OR_EQUAL, 35 },
+    { TOKEN_EQUAL,            BINARY_EQUAL,            30 },
+    { TOKEN_NOT_EQUAL,        BINARY_NOT_EQUAL,        30 },
+    { TOKEN_LOGICAL_AND,      BINARY_LOGICAL_AND,      10 },
+    { TOKEN_LOGICAL_OR,       BINARY_LOGICAL_OR,        5 },
+};
+
+// Look up a token in binary_ops. Returns NULL if it is not a binary operator.
+static const BinaryOpInfo* find_binary_op(TokenType type) {
+    for (size_t i = 0; i < sizeof(binary_ops) / sizeof(binary_ops[0]); i++) {
+        if (binary_ops[i].token == type) {
+            return &binary_ops[i];
+        }
+    }
+    return NULL;
+}
+
+// Parse factor: an integer literal, or a unary operator applied to a factor
+//   <factor> ::= <int> | <unop> <factor>
+// The recursion is what lets unary operators nest, e.g. ~-2 is ~(-(2)). A factor
+// never contains a binary operator, which is why unary operators bind tighter:
+// -2 * 3 is (-2) * 3.
+ASTNode* parse_factor() {
     Token *token = next_token();
     
     if (token->type == TOKEN_NUMBER) {
@@ -56,12 +92,40 @@ ASTNode* parse_expression() {
     if (token->type == TOKEN_TILDE || token->type == TOKEN_MINUS) {
         ASTNode *node = create_node(NODE_EXPRESSION_UNARY);
         node->unary_expr.op = (token->type == TOKEN_TILDE) ? UNARY_COMPLEMENT : UNARY_NEGATE;
-        node->unary_expr.operand = parse_expression();
+        node->unary_expr.operand = parse_factor();
         return node;
     }
     
     fprintf(stderr, "Parse error: expected number or unary operator in expression\n");
     exit(1);
+}
+
+// Parse expression, including binary operators, using precedence climbing
+//   <exp> ::= <factor> | <exp> <binop> <exp>
+// Parse one factor, then keep absorbing binary operators whose precedence is at
+// least min_precedence. Each operator's right operand is parsed with a minimum
+// one higher than the operator's own. So an operator of the same precedence is
+// left for this loop to pick up (left-associative: 1 - 2 - 3 is (1 - 2) - 3),
+// while a tighter one is absorbed into the right operand (1 + 2 * 3 is
+// 1 + (2 * 3)). Pass 0 to accept every binary operator.
+ASTNode* parse_expression(int min_precedence) {
+    ASTNode *left = parse_factor();
+
+    const BinaryOpInfo *info = find_binary_op(peek_token()->type);
+    while (info && info->precedence >= min_precedence) {
+        next_token();
+        ASTNode *right = parse_expression(info->precedence + 1);
+
+        ASTNode *node = create_node(NODE_EXPRESSION_BINARY);
+        node->binary_expr.op = info->op;
+        node->binary_expr.left = left;
+        node->binary_expr.right = right;
+        left = node;
+
+        info = find_binary_op(peek_token()->type);
+    }
+
+    return left;
 }
 
 // Parse statement: currently just return statements
@@ -70,7 +134,7 @@ ASTNode* parse_statement() {
     expect_token(TOKEN_RETURN);
     
     ASTNode *node = create_node(NODE_STATEMENT_RETURN);
-    node->return_stmt.expression = parse_expression();
+    node->return_stmt.expression = parse_expression(0);
     
     expect_token(TOKEN_SEMICOLON);
     
@@ -138,12 +202,38 @@ void free_ast(ASTNode *node) {
         case NODE_EXPRESSION_UNARY:
             free_ast(node->unary_expr.operand);
             break;
+
+        case NODE_EXPRESSION_BINARY:
+            free_ast(node->binary_expr.left);
+            free_ast(node->binary_expr.right);
+            break;
     }
     
     free(node);
 }
 
 // ===== AST PRINTING (for debugging) =====
+
+// The name and symbol of a binary operator, as print_ast shows it
+static const char* binary_operator_label(BinaryOperator op) {
+    switch (op) {
+        case BINARY_ADD:              return "Add (+)";
+        case BINARY_SUBTRACT:         return "Subtract (-)";
+        case BINARY_MULTIPLY:         return "Multiply (*)";
+        case BINARY_DIVIDE:           return "Divide (/)";
+        case BINARY_REMAINDER:        return "Remainder (%)";
+        case BINARY_LESS_THAN:        return "Less Than (<)";
+        case BINARY_LESS_OR_EQUAL:    return "Less Or Equal (<=)";
+        case BINARY_GREATER_THAN:     return "Greater Than (>)";
+        case BINARY_GREATER_OR_EQUAL: return "Greater Or Equal (>=)";
+        case BINARY_EQUAL:            return "Equal (==)";
+        case BINARY_NOT_EQUAL:        return "Not Equal (!=)";
+        case BINARY_LOGICAL_AND:      return "Logical And (&&)";
+        case BINARY_LOGICAL_OR:       return "Logical Or (||)";
+    }
+
+    return "?";
+}
 
 // Print this node on its own line, then its children one level deeper
 void print_ast(ASTNode *node, int indent) {
@@ -181,6 +271,12 @@ void print_ast(ASTNode *node, int indent) {
                     break;
             }
             print_ast(node->unary_expr.operand, indent + 1);
+            break;
+
+        case NODE_EXPRESSION_BINARY:
+            printf("Binary Operator: %s\n", binary_operator_label(node->binary_expr.op));
+            print_ast(node->binary_expr.left, indent + 1);
+            print_ast(node->binary_expr.right, indent + 1);
             break;
     }
 }
