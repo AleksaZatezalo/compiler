@@ -396,7 +396,7 @@ Each component is responsible for cleaning up its allocations:
 ### Test Script (`run_tests.sh`)
 Automatically:
 1. Compiles each test file
-2. Verifies an executable is created (it does not run it or check its exit code)
+2. Verifies an executable is created, then runs it and compares its exit code with `tests/expected_exit_codes.txt` (a test with no entry only has to compile)
 3. Reports pass/fail
 4. Cleans up artifacts
 

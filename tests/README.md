@@ -38,9 +38,10 @@ make test
 To add a new test case:
 
 1. Create a new `.c` file in this directory
-2. The test will automatically be picked up by `make test-all`
+2. Add a line `<name> <expected exit code>` to `expected_exit_codes.txt` (the name is the file name without `.c`)
+3. The test will automatically be picked up by `make test-all`
 
-A test passes if it compiles to an executable. The executable is not run, so check the exit code by hand against the table above:
+`make test-all` compiles each test. For every test listed in `expected_exit_codes.txt` it also runs the program and checks that it exits with that code; a test with no entry only has to compile. To check one by hand:
 
 ```bash
 ./compiler tests/negate.c t && ./t; echo $?   # 251

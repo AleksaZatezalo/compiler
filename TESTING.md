@@ -67,7 +67,7 @@ Failed: 0
 All tests passed!
 ```
 
-**Important:** a test passes if the compiler succeeds and produces an executable. The script does **not** run the executable, so a wrong exit code is not caught. Check exit codes by hand (see Manual Testing).
+**Important:** a test passes if the compiler succeeds and produces an executable and, when `tests/expected_exit_codes.txt` lists the test, the executable exits with that code. A wrong exit code shows up as `FAIL (exit code 4, expected 3)`. A test with no entry in that file only has to compile.
 
 ### Verbose Output (test-verbose)
 Shows the TAC and the generated assembly for every test:
@@ -120,7 +120,7 @@ int main(void) {
 
 Where `<expression>` is an integer literal, optionally preceded by any number of `~` and `-` operators (e.g. `~-2`), and optionally wrapped in parentheses (e.g. `~(-2)`).
 
-It helps to note the expected exit code in a comment or in `tests/README.md`, since the script doesn't check it.
+Add the expected exit code to `tests/expected_exit_codes.txt` (see `tests/README.md`) so the script checks it.
 
 ## Debugging Failed Tests
 
@@ -166,9 +166,9 @@ Current tests cover:
 - ✅ Different integer values (0, 2, 42, 100)
 - ✅ Unary `~` and `-`, including nesting (`~~5`, `~-2`, `-~-~~-~2`)
 - ✅ Parenthesized expressions (`neg.c`)
+- ✅ Exit codes are checked automatically (`tests/expected_exit_codes.txt`)
 
 Future tests will cover:
-- ⏳ Checking exit codes automatically
 - ⏳ Arithmetic expressions
 - ⏳ Variables
 - ⏳ Multiple statements

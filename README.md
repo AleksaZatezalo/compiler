@@ -110,7 +110,7 @@ compiler/
 - **TAC Generation** - Lowers the AST into Three Address Code
 - **Code Generation** - Generates x86-64 assembly from TAC
 - **Assembling and Linking** - Runs `as` and `ld` to produce an executable
-- **Test Suite** - Automated testing framework (checks that each test compiles; it does not check exit codes yet)
+- **Test Suite** - Automated testing framework (each test must compile, and its exit code is checked against `tests/expected_exit_codes.txt`)
 
 ### Supported C Features
 - `int main(void) { ... }` function definition

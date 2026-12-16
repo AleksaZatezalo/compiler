@@ -1,0 +1,15 @@
+# Expected exit codes for the programs in this directory.
+#
+# Format: <test name> <exit code>   (the test name is the file name without .c)
+#
+# run_tests.sh runs every test listed here and compares its exit code with the
+# number below. A test that is not listed only has to compile.
+return_0 0
+return_42 42
+return_100 100
+complement 253
+complement_nested 5
+negate 251
+negate_complement 1
+unary_deep 254
+neg 1

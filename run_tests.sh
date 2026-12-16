@@ -2,7 +2,9 @@
 #
 # Compile every tests/*.c file with ./compiler and report PASS/FAIL.
 # A test passes if the compiler exits with 0 and produces an executable.
-# The executable is NOT run, so its exit code is not checked.
+# If tests/expected_exit_codes.txt has a line "<test name> <exit code>" for the
+# test, the executable is also RUN and must exit with that code. A test with no
+# entry only has to compile.
 # Exits 0 if every test passed, 1 otherwise. Run from the project root.
 
 # Colors for output
@@ -28,6 +30,21 @@ PASSED=0
 FAILED=0
 TOTAL=0
 
+# Expected exit codes: one "<test name> <exit code>" per line, '#' starts a comment
+EXPECTED_FILE="tests/expected_exit_codes.txt"
+
+# Print the expected exit code of a test, or nothing if it has no entry
+expected_exit_code() {
+    [ -f "$EXPECTED_FILE" ] || return 0
+    awk -v name="$1" '$1 == name { print $2; exit }' "$EXPECTED_FILE"
+}
+
+# Stop a test program that never finishes (a bug in the generated code could loop)
+RUNNER=""
+if command -v timeout > /dev/null 2>&1; then
+    RUNNER="timeout 10"
+fi
+
 # Function to run a single test
 run_test() {
     local test_file=$1
@@ -42,8 +59,23 @@ run_test() {
     if ./compiler "$test_file" "$output_file" > /dev/null 2>&1; then
         # Check if executable was created
         if [ -f "$output_file" ]; then
-            echo -e "${GREEN}PASS${NC}"
-            PASSED=$((PASSED + 1))
+            local expected
+            expected=$(expected_exit_code "$test_name")
+            if [ -z "$expected" ]; then
+                # No expected exit code listed: compiling is all that is checked
+                echo -e "${GREEN}PASS${NC}"
+                PASSED=$((PASSED + 1))
+            else
+                $RUNNER "./$output_file"
+                local actual=$?
+                if [ "$actual" = "$expected" ]; then
+                    echo -e "${GREEN}PASS${NC}"
+                    PASSED=$((PASSED + 1))
+                else
+                    echo -e "${RED}FAIL (exit code $actual, expected $expected)${NC}"
+                    FAILED=$((FAILED + 1))
+                fi
+            fi
             rm -f "$output_file"  # Clean up
         else
             echo -e "${RED}FAIL (no executable)${NC}"
