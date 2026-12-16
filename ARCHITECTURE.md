@@ -102,7 +102,7 @@ Return Statement
     Int Literal: 3
 ```
 
-The unary `!` is not parsed yet. The later stages only partly handle `NODE_EXPRESSION_BINARY`: TAC generation lowers `&&` and `||` (see below) and stops with "unsupported binary operator" for the other binary operators.
+The unary `!` is not parsed yet. Every binary operator is lowered by the TAC generator and translated by the code generator.
 
 ---
 
@@ -122,6 +122,7 @@ The unary `!` is not parsed yet. The later stages only partly handle `NODE_EXPRE
 **TAC Instructions** (`TacInstr`):
 - `TAC_RETURN` - `return value`
 - `TAC_UNARY` - `dst = op src`, where `op` is `TAC_COMPLEMENT` (`~`) or `TAC_NEGATE` (`-`)
+- `TAC_BINARY` - `dst = src1 op src2`, where `op` is `TAC_ADD`, `TAC_SUBTRACT`, `TAC_MULTIPLY`, `TAC_DIVIDE`, `TAC_REMAINDER`, or a comparison (`TAC_EQUAL`, `TAC_NOT_EQUAL`, `TAC_LESS_THAN`, `TAC_LESS_OR_EQUAL`, `TAC_GREATER_THAN`, `TAC_GREATER_OR_EQUAL`) that gives `0` or `1`
 - `TAC_COPY` - `dst = src`
 - `TAC_JUMP` - `jump target`: continue at a label
 - `TAC_JUMP_IF_ZERO` - `jump_if_zero condition, target`: jump if the condition is zero, otherwise fall through to the next instruction
@@ -130,9 +131,9 @@ The unary `!` is not parsed yet. The later stages only partly handle `NODE_EXPRE
 
 **Labels** (`TacLabel`) are a prefix plus a number, printed like `and_false.0`. The numbers count up across the whole program, so every label is unique; the prefix only makes the output readable.
 
-**How it works**: `lower_expression` walks the expression tree depth first. An integer literal becomes a constant and emits nothing. A unary expression lowers its operand first, then emits one instruction that stores its result in a new temporary. Instruction order is therefore evaluation order (innermost operation first), and each temporary is assigned exactly once (the result of `&&` / `||` is the one exception: it is assigned in two places, but only one of them runs). `TacFunction.temp_count` records how many temporaries were used so the code generator can size the stack frame.
+**How it works**: `lower_expression` walks the expression tree depth first. An integer literal becomes a constant and emits nothing. A unary expression lowers its operand first, then emits one instruction that stores its result in a new temporary. A binary expression (other than `&&` and `||`) lowers its left operand, then its right operand, then emits one `TAC_BINARY` that stores the result in a new temporary. Instruction order is therefore evaluation order (innermost operation first), and each temporary is assigned exactly once (the result of `&&` / `||` is the one exception: it is assigned in two places, but only one of them runs). `TacFunction.temp_count` records how many temporaries were used so the code generator can size the stack frame.
 
-**Short-circuit evaluation**: `&&` and `||` must not evaluate their right operand when the left one already decides the result (`0 && x` is `0`, `1 || x` is `1`), so they cannot be a single instruction like the other operators. `lower_logical_and` emits the left operand, then `jump_if_zero` to a false label, then the right operand, then another `jump_if_zero`. The right operand's instructions come after the first jump, so a zero left operand skips them. Falling through both jumps means the result is `1`; the false label sets it to `0`. `lower_logical_or` is the mirror image: `jump_if_not_zero` to a true label, with the two results swapped. The result is always exactly `0` or `1`. Other binary operators are not lowered yet: TAC generation stops with "unsupported binary operator".
+**Short-circuit evaluation**: `&&` and `||` must not evaluate their right operand when the left one already decides the result (`0 && x` is `0`, `1 || x` is `1`), so they cannot be a single instruction like the other operators. `lower_logical_and` emits the left operand, then `jump_if_zero` to a false label, then the right operand, then another `jump_if_zero`. The right operand's instructions come after the first jump, so a zero left operand skips them. Falling through both jumps means the result is `1`; the false label sets it to `0`. `lower_logical_or` is the mirror image: `jump_if_not_zero` to a true label, with the two results swapped. The result is always exactly `0` or `1`. The short-circuit also means a right operand that would crash (`0 && (1 / 0)`) never runs.
 
 `tac.h` only forward-declares the AST type, so the code generator never depends on the AST.
 
@@ -142,6 +143,17 @@ main:
     tmp.0 = -2
     tmp.1 = ~tmp.0
     return tmp.1
+```
+
+**Example** (`return (2 + 3) * 4 - 6 / 3 % 5;`):
+```
+main:
+    tmp.0 = 2 + 3
+    tmp.1 = tmp.0 * 4
+    tmp.2 = 6 / 3
+    tmp.3 = tmp.2 % 5
+    tmp.4 = tmp.1 - tmp.3
+    return tmp.4
 ```
 
 **Example** (`return 1 && -2;`):
@@ -185,8 +197,9 @@ main:                       # Function label
 ```
 
 **Register Usage**:
-- `%eax` - Return value (32-bit)
-- `%r10d` - Scratch register (for memory-to-memory moves)
+- `%eax` - Return value (32-bit); also the dividend and the quotient of a division
+- `%edx` - Remainder of a division (and the sign extension of the dividend)
+- `%r10d` - Scratch register (memory-to-memory moves, arithmetic, comparisons, constant jump conditions)
 - `%rbp` - Base pointer (stack frame)
 - `%rsp` - Stack pointer
 
@@ -201,6 +214,28 @@ main:                       # Function label
 - `TAC_JUMP` → `jmp .L<name>`
 - `TAC_JUMP_IF_ZERO` / `TAC_JUMP_IF_NOT_ZERO` → `cmpl $0, <condition>`, then `je` / `jne`. A constant condition is loaded into `%r10d` first, because `cmpl` cannot compare against an immediate.
 - `TAC_LABEL` → `.L<name>:`, flush left. The TAC label `and_false.0` becomes `.Land_false.0`; the `.L` prefix keeps it out of the symbol table.
+
+**Binary operators** (`dst = src1 op src2`):
+- `+`, `-`, `*` → `movl src1, %r10d`, then `addl` / `subl` / `imull src2, %r10d`, then `movl %r10d, dst`. Working in a register avoids two memory operands (and `imull` cannot write to memory at all).
+- `/`, `%` → `movl src1, %eax`, `cdq` (sign-extend `%eax` into `%edx`), `movl src2, %r10d` (`idivl` cannot take an immediate), `idivl %r10d`, then store `%eax` (the quotient) or `%edx` (the remainder). Both truncate toward zero, like C.
+- `==`, `!=`, `<`, `<=`, `>`, `>=` → `movl src1, %r10d`, `cmpl src2, %r10d`, `movl $0, dst`, then `sete` / `setne` / `setl` / `setle` / `setg` / `setge dst`. `setcc` writes only one byte, so the `movl` that clears `dst` first (it does not change the flags) is what makes the whole slot exactly `0` or `1`. The comparisons are signed.
+
+**Example** (`return 7 / 2;`, body only):
+```asm
+    movl    $7, %eax            # tmp.0 = 7 / 2
+    cdq
+    movl    $2, %r10d
+    idivl   %r10d
+    movl    %eax, -4(%rbp)
+```
+
+**Example** (`return 1 < 2;`, body only):
+```asm
+    movl    $1, %r10d           # tmp.0 = 1 < 2
+    cmpl    $2, %r10d
+    movl    $0, -4(%rbp)
+    setl    -4(%rbp)
+```
 
 **Example** (`return 1 && -2;`):
 ```asm

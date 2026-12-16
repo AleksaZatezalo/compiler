@@ -66,6 +66,17 @@ static void emit_unary(TacFunction *func, TacUnaryOp op, TacVal src, TacVal dst)
     emit(func, instr);
 }
 
+// Append "dst = src1 op src2"
+static void emit_binary(TacFunction *func, TacBinaryOp op, TacVal src1, TacVal src2, TacVal dst) {
+    TacInstr instr;
+    instr.type = TAC_BINARY;
+    instr.binary.op = op;
+    instr.binary.src1 = src1;
+    instr.binary.src2 = src2;
+    instr.binary.dst = dst;
+    emit(func, instr);
+}
+
 // Append "dst = src"
 static void emit_copy(TacFunction *func, TacVal src, TacVal dst) {
     TacInstr instr;
@@ -121,6 +132,41 @@ static TacUnaryOp convert_unary_op(UnaryOperator op) {
     }
 
     fprintf(stderr, "Error: unknown unary operator\n");
+    exit(1);
+}
+
+// Translate an AST binary operator into its TAC equivalent. && and || never get
+// here: lower_expression() lowers them with jumps.
+static TacBinaryOp convert_binary_op(BinaryOperator op) {
+    switch (op) {
+        case BINARY_ADD:
+            return TAC_ADD;
+        case BINARY_SUBTRACT:
+            return TAC_SUBTRACT;
+        case BINARY_MULTIPLY:
+            return TAC_MULTIPLY;
+        case BINARY_DIVIDE:
+            return TAC_DIVIDE;
+        case BINARY_REMAINDER:
+            return TAC_REMAINDER;
+        case BINARY_LESS_THAN:
+            return TAC_LESS_THAN;
+        case BINARY_LESS_OR_EQUAL:
+            return TAC_LESS_OR_EQUAL;
+        case BINARY_GREATER_THAN:
+            return TAC_GREATER_THAN;
+        case BINARY_GREATER_OR_EQUAL:
+            return TAC_GREATER_OR_EQUAL;
+        case BINARY_EQUAL:
+            return TAC_EQUAL;
+        case BINARY_NOT_EQUAL:
+            return TAC_NOT_EQUAL;
+        case BINARY_LOGICAL_AND:
+        case BINARY_LOGICAL_OR:
+            break;
+    }
+
+    fprintf(stderr, "Error: unknown binary operator\n");
     exit(1);
 }
 
@@ -208,7 +254,7 @@ static TacVal lower_expression(ASTNode *node, TacFunction *func) {
     }
 
     if (node->type == NODE_EXPRESSION_BINARY) {
-        // Only the short-circuit operators are lowered so far
+        // && and || skip their right operand when the left one decides the result
         if (node->binary_expr.op == BINARY_LOGICAL_AND) {
             return lower_logical_and(node, func);
         }
@@ -216,8 +262,13 @@ static TacVal lower_expression(ASTNode *node, TacFunction *func) {
             return lower_logical_or(node, func);
         }
 
-        fprintf(stderr, "Error: unsupported binary operator in TAC generation\n");
-        exit(1);
+        // Every other operator evaluates the left operand, then the right one,
+        // then combines them in a new temporary
+        TacVal src1 = lower_expression(node->binary_expr.left, func);
+        TacVal src2 = lower_expression(node->binary_expr.right, func);
+        TacVal dst = make_temp(func);
+        emit_binary(func, convert_binary_op(node->binary_expr.op), src1, src2, dst);
+        return dst;
     }
 
     fprintf(stderr, "Error: unsupported expression in TAC generation\n");
@@ -293,6 +344,36 @@ static const char* unary_op_symbol(TacUnaryOp op) {
     return "?";
 }
 
+// The C symbol for a binary operator, used when printing TAC
+static const char* binary_op_symbol(TacBinaryOp op) {
+    switch (op) {
+        case TAC_ADD:
+            return "+";
+        case TAC_SUBTRACT:
+            return "-";
+        case TAC_MULTIPLY:
+            return "*";
+        case TAC_DIVIDE:
+            return "/";
+        case TAC_REMAINDER:
+            return "%";
+        case TAC_EQUAL:
+            return "==";
+        case TAC_NOT_EQUAL:
+            return "!=";
+        case TAC_LESS_THAN:
+            return "<";
+        case TAC_LESS_OR_EQUAL:
+            return "<=";
+        case TAC_GREATER_THAN:
+            return ">";
+        case TAC_GREATER_OR_EQUAL:
+            return ">=";
+    }
+
+    return "?";
+}
+
 // Print a label as "<prefix>.<id>", e.g. and_false.0
 static void print_tac_label(TacLabel label) {
     printf("%s.%d", label.prefix, label.id);
@@ -320,6 +401,14 @@ void print_tac(TacProgram *program) {
                 print_tac_val(instr->unary.dst);
                 printf(" = %s", unary_op_symbol(instr->unary.op));
                 print_tac_val(instr->unary.src);
+                break;
+
+            case TAC_BINARY:
+                print_tac_val(instr->binary.dst);
+                printf(" = ");
+                print_tac_val(instr->binary.src1);
+                printf(" %s ", binary_op_symbol(instr->binary.op));
+                print_tac_val(instr->binary.src2);
                 break;
 
             case TAC_COPY:

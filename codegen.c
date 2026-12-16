@@ -114,6 +114,98 @@ static void generate_unary(TacInstr *instr, StringBuilder *sb) {
     }
 }
 
+// Generate code for "dst = src1 op src2" where op is addl, subl or imull. The
+// work is done in %r10d: these instructions can't take two memory operands, and
+// imull can't write to memory at all.
+static void generate_arithmetic(TacInstr *instr, const char *mnemonic, StringBuilder *sb) {
+    char src1_text[32];
+    char src2_text[32];
+    char dst_text[32];
+    format_operand(instr->binary.src1, src1_text, sizeof(src1_text));
+    format_operand(instr->binary.src2, src2_text, sizeof(src2_text));
+    format_operand(instr->binary.dst, dst_text, sizeof(dst_text));
+
+    sb_append_fmt(sb, "    movl    %s, %%r10d\n", src1_text);
+    sb_append_fmt(sb, "    %-8s%s, %%r10d\n", mnemonic, src2_text);
+    sb_append_fmt(sb, "    movl    %%r10d, %s\n", dst_text);
+}
+
+// Generate code for "dst = src1 / src2" or "dst = src1 % src2". idivl divides the
+// 64-bit value %edx:%eax by its operand and leaves the quotient in %eax and the
+// remainder in %edx; cdq fills %edx with the sign of %eax first. idivl can't take
+// an immediate, so the divisor goes through %r10d.
+static void generate_division(TacInstr *instr, const char *result_register, StringBuilder *sb) {
+    char src1_text[32];
+    char src2_text[32];
+    char dst_text[32];
+    format_operand(instr->binary.src1, src1_text, sizeof(src1_text));
+    format_operand(instr->binary.src2, src2_text, sizeof(src2_text));
+    format_operand(instr->binary.dst, dst_text, sizeof(dst_text));
+
+    sb_append_fmt(sb, "    movl    %s, %%eax\n", src1_text);
+    sb_append(sb, "    cdq\n");
+    sb_append_fmt(sb, "    movl    %s, %%r10d\n", src2_text);
+    sb_append(sb, "    idivl   %r10d\n");
+    sb_append_fmt(sb, "    movl    %s, %s\n", result_register, dst_text);
+}
+
+// Generate code for "dst = src1 <comparison> src2": compare, then set dst to 0 or
+// 1 with the given setcc instruction. cmpl can't take two memory operands, so
+// src1 goes through %r10d. dst is cleared after the comparison (movl does not
+// change the flags), and setcc then writes only its low byte.
+static void generate_comparison(TacInstr *instr, const char *set, StringBuilder *sb) {
+    char src1_text[32];
+    char src2_text[32];
+    char dst_text[32];
+    format_operand(instr->binary.src1, src1_text, sizeof(src1_text));
+    format_operand(instr->binary.src2, src2_text, sizeof(src2_text));
+    format_operand(instr->binary.dst, dst_text, sizeof(dst_text));
+
+    sb_append_fmt(sb, "    movl    %s, %%r10d\n", src1_text);
+    sb_append_fmt(sb, "    cmpl    %s, %%r10d\n", src2_text);
+    sb_append_fmt(sb, "    movl    $0, %s\n", dst_text);
+    sb_append_fmt(sb, "    %-8s%s\n", set, dst_text);
+}
+
+// Generate code for "dst = src1 op src2"
+static void generate_binary(TacInstr *instr, StringBuilder *sb) {
+    switch (instr->binary.op) {
+        case TAC_ADD:
+            generate_arithmetic(instr, "addl", sb);
+            break;
+        case TAC_SUBTRACT:
+            generate_arithmetic(instr, "subl", sb);
+            break;
+        case TAC_MULTIPLY:
+            generate_arithmetic(instr, "imull", sb);
+            break;
+        case TAC_DIVIDE:
+            generate_division(instr, "%eax", sb);
+            break;
+        case TAC_REMAINDER:
+            generate_division(instr, "%edx", sb);
+            break;
+        case TAC_EQUAL:
+            generate_comparison(instr, "sete", sb);
+            break;
+        case TAC_NOT_EQUAL:
+            generate_comparison(instr, "setne", sb);
+            break;
+        case TAC_LESS_THAN:
+            generate_comparison(instr, "setl", sb);
+            break;
+        case TAC_LESS_OR_EQUAL:
+            generate_comparison(instr, "setle", sb);
+            break;
+        case TAC_GREATER_THAN:
+            generate_comparison(instr, "setg", sb);
+            break;
+        case TAC_GREATER_OR_EQUAL:
+            generate_comparison(instr, "setge", sb);
+            break;
+    }
+}
+
 // Generate code for "return value"
 static void generate_return(TacInstr *instr, StringBuilder *sb) {
     char value_text[32];
@@ -182,6 +274,9 @@ static void generate_instruction(TacInstr *instr, StringBuilder *sb) {
             break;
         case TAC_LABEL:
             generate_label(instr, sb);
+            break;
+        case TAC_BINARY:
+            generate_binary(instr, sb);
             break;
     }
 }

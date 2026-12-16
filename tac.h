@@ -28,6 +28,23 @@ typedef enum {
     TAC_NEGATE              // -
 } TacUnaryOp;
 
+// Binary operators. The comparisons give 0 or 1. && and || are not here: they are
+// lowered with jumps instead, because they must not evaluate their right operand
+// when the left one already decides the result.
+typedef enum {
+    TAC_ADD,                // +
+    TAC_SUBTRACT,           // -
+    TAC_MULTIPLY,           // *
+    TAC_DIVIDE,             // /
+    TAC_REMAINDER,          // %
+    TAC_EQUAL,              // ==
+    TAC_NOT_EQUAL,          // !=
+    TAC_LESS_THAN,          // <
+    TAC_LESS_OR_EQUAL,      // <=
+    TAC_GREATER_THAN,       // >
+    TAC_GREATER_OR_EQUAL    // >=
+} TacBinaryOp;
+
 // A jump target, printed as "<prefix>.<id>" (e.g. and_false.0). The id is unique
 // across the whole program, so it alone identifies the label; the prefix only
 // makes the output readable and must be a string literal (it is not copied).
@@ -44,7 +61,8 @@ typedef enum {
     TAC_JUMP,               // jump target
     TAC_JUMP_IF_ZERO,       // jump_if_zero condition, target
     TAC_JUMP_IF_NOT_ZERO,   // jump_if_not_zero condition, target
-    TAC_LABEL               // name:
+    TAC_LABEL,              // name:
+    TAC_BINARY              // dst = src1 op src2
 } TacInstrType;
 
 // TAC instruction structure
@@ -62,6 +80,14 @@ typedef struct {
             TacVal src;
             TacVal dst;
         } unary;
+
+        // Binary instruction
+        struct {
+            TacBinaryOp op;
+            TacVal src1;
+            TacVal src2;
+            TacVal dst;
+        } binary;
 
         // Copy instruction
         struct {

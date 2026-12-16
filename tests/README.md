@@ -33,8 +33,56 @@ This directory contains test cases for the C compiler.
 | `and_chain_zero.c` | `1 && 2 && 0 && 4` | 0 |
 | `or_chain.c` | `0 \|\| 0 \|\| 0 \|\| 9` | 1 |
 | `many_labels.c` | `(1 && 2) && (0 \|\| 3) && (4 && (0 \|\| 5)) && ((6 && 7) \|\| 0)` | 1 |
+| `add.c` | `1 + 2` | 3 |
+| `sub.c` | `10 - 4` | 6 |
+| `sub_negative_result.c` | `3 - 5` | 254 |
+| `mul.c` | `6 * 7` | 42 |
+| `div.c` | `100 / 7` | 14 |
+| `div_truncates_toward_zero.c` | `-7 / 2` | 253 |
+| `div_negative_divisor.c` | `7 / -2` | 253 |
+| `rem.c` | `100 % 7` | 2 |
+| `rem_negative_dividend.c` | `-7 % 3` | 255 |
+| `rem_negative_divisor.c` | `7 % -3` | 1 |
+| `mul_precedence.c` | `2 + 3 * 4` | 14 |
+| `parens_override.c` | `(2 + 3) * 4` | 20 |
+| `sub_left_assoc.c` | `10 - 3 - 2` | 5 |
+| `div_left_assoc.c` | `100 / 5 / 2` | 10 |
+| `rem_left_assoc.c` | `100 % 7 % 3` | 2 |
+| `parens_right_group.c` | `10 - (3 - 2)` | 9 |
+| `unary_with_binary.c` | `~-5 + 10 - -3` | 17 |
+| `many_temps.c` | `1 + 2 + 3 + ... + 20` | 210 |
+| `large_constants.c` | `100000 * 3 % 256` | 224 |
+| `deep_expression.c` | `((1 + 2) * (3 + 4) - (5 - 6) * 7) / 2 % 100` | 14 |
+| `lt_boundaries.c` | `(1 < 2) + (2 < 2) * 2 + (3 < 2) * 4` | 1 |
+| `le_boundaries.c` | `(1 <= 2) + (2 <= 2) * 2 + (3 <= 2) * 4` | 3 |
+| `gt_boundaries.c` | `(1 > 2) + (2 > 2) * 2 + (3 > 2) * 4` | 4 |
+| `ge_boundaries.c` | `(1 >= 2) + (2 >= 2) * 2 + (3 >= 2) * 4` | 6 |
+| `eq_boundaries.c` | `(1 == 2) + (2 == 2) * 2 + (3 == 2) * 4` | 2 |
+| `ne_boundaries.c` | `(1 != 2) + (2 != 2) * 2 + (3 != 2) * 4` | 5 |
+| `compare_signed.c` | `(-1 < 1) + (-5 <= -5) * 2 + (-1 > -2) * 4 + (-2 >= -1) * 8` | 7 |
+| `compare_gives_one.c` | `(5 > 3) * 10 + (7 == 7)` | 11 |
+| `relational_precedence.c` | `1 + 2 < 4 && 5 - 1 >= 4` | 1 |
+| `equality_precedence.c` | `2 < 3 == 1 > 0 != 0` | 1 |
+| `relational_left_assoc.c` | `3 > 2 > 1` | 0 |
+| `and_table.c` | `(0 && 0) + (0 && 1) * 2 + (1 && 0) * 4 + (1 && 1) * 8` | 8 |
+| `or_table.c` | `(0 \|\| 0) + (0 \|\| 1) * 2 + (1 \|\| 0) * 4 + (1 \|\| 1) * 8` | 14 |
+| `logical_normalizes_sum.c` | `(5 && 7) + (0 \|\| 9) * 2` | 3 |
+| `short_circuit_and.c` | `0 && (1 / 0)` | 0 |
+| `short_circuit_or.c` | `1 \|\| (1 / 0)` | 1 |
+| `short_circuit_nested.c` | `(0 && (1 % 0)) \|\| (1 \|\| (5 / 0))` | 1 |
+| `short_circuit_in_comparison.c` | `2 > 1 \|\| 1 / 0 > 0` | 1 |
+| `and_evaluates_right.c` | `1 && (6 / 2)` | 1 |
+| `and_right_gives_zero.c` | `1 && (2 - 2)` | 0 |
+| `or_evaluates_right.c` | `0 \|\| (6 / 2)` | 1 |
+| `labels_many_arith.c` | `(1 && 2) + (0 && 3) + (0 \|\| 4) + (5 && 0) + (6 \|\| 7) + (8 && 9)` | 4 |
+| `compare_many.c` | sixty comparisons added together | 60 |
+| `false_compare_equals_zero.c` | `(1 > 2) == 0` | 1 |
+| `false_compares_in_or.c` | `(2 < 1) \|\| (3 < 2)` | 0 |
+| `compare_feeds_division.c` | `100 / ((1 < 2) + 1)` | 50 |
 
 `unary_deep.c` exercises seven temporaries. `neg.c` exercises a parenthesized expression. `and_normalizes.c` and `or_normalizes.c` check that `&&` and `||` give exactly 1, not the operand's value. `and_binds_tighter.c` and `or_after_and.c` check that `&&` binds tighter than `||`. `many_labels.c` puts sixteen labels in one function, so it would fail to assemble if two labels ever got the same name.
+
+`div_truncates_toward_zero.c`, `div_negative_divisor.c` and the `rem_negative_*.c` tests check C's rules for signed division: the quotient rounds toward zero and the remainder takes the sign of the dividend. Each `*_boundaries.c` test runs one comparison with the left side smaller than, equal to and greater than the right side, weighted 1, 2 and 4, so every operator has its own expected code. The `short_circuit_*.c` tests put a division by zero on the right of `&&` or `||`: the program only survives if that side is never run. `false_compare_equals_zero.c`, `false_compares_in_or.c` and `compare_feeds_division.c` use a false comparison where all 32 bits matter, so they catch generated code that leaves junk in the upper bits of a comparison result; they only fail reliably with `POISON_STACK=1` (see below).
 
 ## Running Tests
 
@@ -43,6 +91,11 @@ From the project root directory:
 ```bash
 # Run all tests
 make test-all
+
+# Run all tests with the stack filled with junk first. Generated code that reads a
+# stack slot it never wrote (or assumes a slot starts as zero) then fails instead
+# of getting lucky.
+POISON_STACK=1 make test-all
 
 # Run all tests with verbose output
 make test-verbose

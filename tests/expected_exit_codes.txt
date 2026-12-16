@@ -33,3 +33,57 @@ and_chain 1
 and_chain_zero 0
 or_chain 1
 many_labels 1
+
+# Arithmetic: + - * / %
+add 3
+sub 6
+sub_negative_result 254
+mul 42
+div 14
+div_truncates_toward_zero 253
+div_negative_divisor 253
+rem 2
+rem_negative_dividend 255
+rem_negative_divisor 1
+mul_precedence 14
+parens_override 20
+sub_left_assoc 5
+div_left_assoc 10
+rem_left_assoc 2
+parens_right_group 9
+unary_with_binary 17
+many_temps 210
+large_constants 224
+deep_expression 14
+
+# Comparisons: each operator at less / equal / greater, weighted 1 / 2 / 4
+lt_boundaries 1
+le_boundaries 3
+gt_boundaries 4
+ge_boundaries 6
+eq_boundaries 2
+ne_boundaries 5
+compare_signed 7
+compare_gives_one 11
+relational_precedence 1
+equality_precedence 1
+relational_left_assoc 0
+
+# && and || with arithmetic: truth tables, and short-circuiting (a right side that would crash if run)
+and_table 8
+or_table 14
+logical_normalizes_sum 3
+short_circuit_and 0
+short_circuit_or 1
+short_circuit_nested 1
+short_circuit_in_comparison 1
+and_evaluates_right 1
+and_right_gives_zero 0
+or_evaluates_right 1
+labels_many_arith 4
+compare_many 60
+
+# A comparison result is a full 32-bit 0 or 1: it must behave when something looks at all of its bits
+false_compare_equals_zero 1
+false_compares_in_or 0
+compare_feeds_division 50
